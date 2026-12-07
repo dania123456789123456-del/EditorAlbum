@@ -173,6 +173,7 @@ pre.code{background:#0d0720;border:1px solid var(--line);border-radius:8px;paddi
       <button class="b sm" id="zfit">Ajustar</button>
       <label><input type="checkbox" id="snap" checked> Imán</label>
       <label><input type="checkbox" id="grid"> Cuadrícula</label>
+      <label title="Ver las casillas vacías sin la imagen del cromo, como las verá ella al principio"><input type="checkbox" id="traces"> Rastros</label>
       <label>Vecina <select id="ghost"><option value="none">ninguna</option><option value="prev">anterior (izq.)</option><option value="next">siguiente (der.)</option></select></label>
       <span class="grow"></span><span id="pginfo"></span>
     </div>
@@ -487,7 +488,7 @@ function fillLayer(el, l) {
   } else if (l.type === 'slot') {
     const st = stickerById(l.sticker); const sl = h('div', { class: 'sl' });
     sl.style.borderRadius = radiusCss(l);
-    const u = st && assetUrl(st.image);
+    const u = !S.traces && st && assetUrl(st.image);
     if (u) sl.append(h('img', { src: u, draggable: 'false', alt: '' }));
     sl.append(h('span', { class: 'sn' }, st ? String(st.number ?? '').padStart(3, '0') : '?'), h('span', { class: 'sm' }, st ? st.name : (l.sticker ? l.sticker + ' (no existe)' : 'Sin cromo')));
     if (l.emptySrc && assetUrl(l.emptySrc)) sl.style.background = `url("${assetUrl(l.emptySrc)}") center/cover`;
@@ -764,7 +765,7 @@ function stickerDialog(st) {
   const imgIn = h('input', { type: 'text', value: o.image || '', oninput: () => (o.image = imgIn.value) });
   const body = h('div', {}, h('div', { class: 'g2' }, inp('stickerId', 'stickerId (permanente)', 'text', { disabled: !isNew && true, placeholder: 'BTS-JIN-001' }), inp('number', 'Número', 'number')),
     inp('name', 'Nombre'), h('label', { class: 'f' }, 'Descripción', h('textarea', { oninput: (e) => (o.description = e.target.value) }, o.description || '')),
-    h('label', { class: 'f' }, 'Imagen (ruta en assets/ o enlace)', h('div', { class: 'row' }, imgIn, h('button', { class: 'b', onclick: async () => { const p = await pickAsset('image', 'cromos'); if (p) { o.image = p; imgIn.value = p; } } }, 'Elegir'))),
+    h('label', { class: 'f' }, 'Imagen (ruta en assets/ o enlace)', h('div', { class: 'row' }, imgIn, h('button', { class: 'b', onclick: async () => { const p = await pickAsset('image', 'cromos'); if (p) { o.image = p; imgIn.value = p; } } }, 'Elegir'), h('button', { class: 'b', title: 'Recortar a una proporción exacta', onclick: async () => { if (!o.image) return toast('Primero elige una imagen'); let ratio = 2 / 3; const slotL = S.album.pages.flatMap((p) => p.layers).find((l) => l.type === 'slot' && l.sticker === o.stickerId); if (slotL) ratio = frameRatio(slotL); const p = await cropAsset(o.image, ratio, { folder: 'cromos', name: o.stickerId || 'cromo', outW: 800, ratios: slotL ? undefined : RATIO_LIST, title: 'Recortar imagen del cromo', hint: slotL ? 'Usa la proporción exacta de su casilla en el álbum.' : 'Elige la proporción del cromo.' }); if (p) { o.image = p; imgIn.value = p; } } }, '✂'))),
     h('div', { class: 'g2' }, inp('category', 'Categoría'), h('label', { class: 'f' }, 'Integrante', (() => { const s = h('select', { onchange: () => (o.memberId = s.value) }, [h('option', { value: '' }, '—'), ...S.album.members.map((m) => h('option', { value: m.memberId, selected: m.memberId === o.memberId }, m.stageName || m.memberId))]); return s; })())),
     h('div', { class: 'g2' }, inp('albumId', 'albumId (opcional)'), inp('tourId', 'tourId (opcional)')), h('div', { class: 'g2' }, sel('rarity', 'Rareza', RARITIES), sel('finish', 'Acabado', FINISHES)),
     h('label', {}, h('input', { type: 'checkbox', checked: o.available !== false, onchange: (e) => (o.available = e.target.checked) }), ' Disponible en sobres'));
@@ -917,7 +918,7 @@ function renderInspector() {
     const b = p.background; const tsel = h('select', { onchange: () => { b.type = tsel.value; commit(); } }, ['color', 'image'].map((t) => h('option', { value: t, selected: b.type === t }, t === 'color' ? 'Color' : 'Imagen')));
     const col = h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(b.color || '') ? b.color : '#ffffff', oninput: () => { b.color = col.value; pageBgStyle(p, $('#main .pg')); debCommit(); } });
     const src = h('input', { type: 'text', value: b.src || '', oninput: () => { b.src = src.value; debCommit(); } });
-    pane.append(h('label', { class: 'f' }, 'Tipo', tsel), h('label', { class: 'f' }, 'Color', col), h('label', { class: 'f' }, 'Imagen de fondo', h('div', { class: 'row' }, src, h('button', { class: 'b', onclick: async () => { const pth = await pickAsset('image', 'fondos'); if (pth) { b.type = 'image'; b.src = pth; src.value = pth; commit(); } } }, 'Elegir'))));
+    pane.append(b.type === 'image' && b.src ? h('button', { class: 'b', onclick: () => cropPageBg(p) }, '✂ Recortar fondo al tamaño de la página') : null, h('label', { class: 'f' }, 'Tipo', tsel), h('label', { class: 'f' }, 'Color', col), h('label', { class: 'f' }, 'Imagen de fondo', h('div', { class: 'row' }, src, h('button', { class: 'b', onclick: async () => { const pth = await pickAsset('image', 'fondos'); if (pth) { b.type = 'image'; b.src = pth; src.value = pth; commit(); } } }, 'Elegir'))));
     pane.append(h('h3', {}, 'Consejos'), h('div', { class: 'muted' }, 'Toca una capa para editarla. Arrastra las esquinas para cambiar tamaño y el punto dorado para girar. Shift = proporción/ángulos de 15°. Flechas = mover 0,1 % (con Shift 1 %).'));
     return;
   }
@@ -933,10 +934,10 @@ function renderInspector() {
   if (l.type === 'image') {
     pane.append(pathField('Imagen', 'src', l, 'image', 'decoraciones'), h('label', {}, h('input', { type: 'checkbox', checked: !!l.flipX, onchange: (e) => { l.flipX = e.target.checked; refreshLayerEl(l); commit(); } }), ' Voltear horizontalmente'));
     if (l.editor?.kind === 'text') pane.append(h('button', { class: 'b pri', onclick: () => textDialog(l) }, 'Editar texto/fuente'));
-    pane.append(h('button', { class: 'b', onclick: () => fitImageRatio(l) }, 'Ajustar a su proporción original'));
+    pane.append(h('button', { class: 'b', onclick: () => fitImageRatio(l) }, 'Ajustar a su proporción original'), h('button', { class: 'b', onclick: () => cropLayerImage(l) }, '✂ Recortar al marco de la capa'));
   } else if (l.type === 'slot') {
     const st = stickerById(l.sticker);
-    pane.append(h('div', { class: 'card' }, st ? `${String(st.number).padStart(3, '0')} · ${st.name}` : (l.sticker ? l.sticker + ' (no existe)' : 'Sin cromo asignado'), h('div', { class: 'row' }, h('button', { class: 'b', onclick: async () => { const r = await stickerPicker(false); if (r?.[0]) { l.sticker = r[0]; refreshLayerEl(l); commit(); } } }, 'Elegir cromo'), st && h('button', { class: 'b', onclick: () => { S.tab = 'stickers'; stickerDialog(st); } }, 'Editar cromo'))),
+    pane.append(h('div', { class: 'card' }, st ? `${String(st.number).padStart(3, '0')} · ${st.name}` : (l.sticker ? l.sticker + ' (no existe)' : 'Sin cromo asignado'), h('div', { class: 'row' }, h('button', { class: 'b', onclick: async () => { const r = await stickerPicker(false); if (r?.[0]) { l.sticker = r[0]; refreshLayerEl(l); commit(); } } }, 'Elegir cromo'), st && h('button', { class: 'b', onclick: () => { S.tab = 'stickers'; stickerDialog(st); } }, 'Editar cromo'), st && st.image && h('button', { class: 'b', onclick: () => cropStickerForSlot(l) }, '✂ Recortar imagen a esta casilla'))),
       h('label', { class: 'f' }, 'Forma', (() => { const s = h('select', { onchange: () => { l.shape = s.value; refreshLayerEl(l); commit(); } }, ['rect', 'round', 'circle', 'custom'].map((v) => h('option', { value: v, selected: (l.shape || 'rect') === v }, v))); return s; })()),
       nf('Radio de esquinas (%)', 'radius', l, 0.5, 0, 50), pathField('Imagen del hueco vacío (opcional)', 'emptySrc', l, 'image', 'decoraciones'));
   } else if (l.type === 'puzzle') {
@@ -969,12 +970,101 @@ function pickAsset(kind, folder = 'decoraciones') {
   });
 }
 
+/* =====================  RECORTAR IMAGEN (proporción exacta)  ===================== */
+function trimCanvas(c) {
+  const ctx = c.getContext('2d', { willReadFrequently: true }); const d = ctx.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 6) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < x0) return c; const m = 2; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(c.width - 1, x1 + m); y1 = Math.min(c.height - 1, y1 + m);
+  const out = document.createElement('canvas'); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1; out.getContext('2d').drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height); return out;
+}
+function loadForCanvas(url) { return new Promise((res, rej) => { const i = new Image(); if (/^https?:/.test(url)) i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => rej(new Error('No se pudo leer la imagen')); i.src = url; }); }
+const toBlobP = (c, type = 'image/webp', q = 0.92) => new Promise((r) => c.toBlob(r, type, q));
+/** Recorta una imagen a una proporción exacta (ancho/alto). Devuelve {blob,w,h} o null. */
+function cropImage({ url, ratio, ratios, outW = 900, title = 'Recortar imagen', hint = '' }) {
+  return new Promise(async (res) => {
+    let img; try { img = await loadForCanvas(url); } catch { toast('No se pudo abrir la imagen para recortarla'); return res(null); }
+    const st = { ratio: ratio || img.naturalWidth / img.naturalHeight, zoom: 1, px: 0, py: 0, out: outW };
+    const FWmax = Math.min(440, window.innerWidth - 90), FHmax = Math.min(460, window.innerHeight * 0.48);
+    const frame = h('div', { style: { position: 'relative', overflow: 'hidden', background: '#000', margin: '0 auto', touchAction: 'none', cursor: 'grab', outline: '2px solid #a77bf0' } });
+    const im = h('img', { src: img.src, draggable: 'false', style: { position: 'absolute', left: '0', top: '0', maxWidth: 'none', userSelect: 'none', pointerEvents: 'none' } }); frame.append(im);
+    let FW = 0, FH = 0, s0 = 1;
+    const sc = () => s0 * st.zoom;
+    const place = () => { const iw = img.naturalWidth * sc(), ih = img.naturalHeight * sc(); st.px = clamp(st.px, FW - iw, 0); st.py = clamp(st.py, FH - ih, 0); im.style.width = iw + 'px'; im.style.height = ih + 'px'; im.style.transform = `translate(${st.px}px,${st.py}px)`; info.textContent = `Salida: ${st.out} × ${Math.round(st.out / st.ratio)} px · proporción ${round(st.ratio, 3)}`; };
+    const layout = () => { let w = FWmax, hh = w / st.ratio; if (hh > FHmax) { hh = FHmax; w = hh * st.ratio; } FW = w; FH = hh; frame.style.width = FW + 'px'; frame.style.height = FH + 'px'; s0 = Math.max(FW / img.naturalWidth, FH / img.naturalHeight); st.zoom = 1; st.px = (FW - img.naturalWidth * s0) / 2; st.py = (FH - img.naturalHeight * s0) / 2; place(); };
+    const info = h('div', { class: 'muted', style: { textAlign: 'center', marginTop: '6px' } });
+    const zoomTo = (z) => { const cx = (FW / 2 - st.px) / sc(), cy = (FH / 2 - st.py) / sc(); st.zoom = clamp(z, 1, 6); st.px = FW / 2 - cx * sc(); st.py = FH / 2 - cy * sc(); place(); zr.value = st.zoom; };
+    const zr = h('input', { type: 'range', min: '1', max: '6', step: '0.01', value: '1', oninput: () => zoomTo(num(zr.value, 1)) });
+    let d = null; frame.addEventListener('pointerdown', (e) => { d = { x: e.clientX, y: e.clientY, px: st.px, py: st.py }; frame.setPointerCapture(e.pointerId); frame.style.cursor = 'grabbing'; });
+    frame.addEventListener('pointermove', (e) => { if (!d) return; st.px = d.px + e.clientX - d.x; st.py = d.py + e.clientY - d.y; place(); });
+    frame.addEventListener('pointerup', () => { d = null; frame.style.cursor = 'grab'; });
+    frame.addEventListener('wheel', (e) => { e.preventDefault(); zoomTo(st.zoom * (e.deltaY < 0 ? 1.08 : 0.93)); }, { passive: false });
+    const rsel = ratios ? h('label', { class: 'f' }, 'Proporción', h('select', { onchange: (e) => { st.ratio = num(e.target.value, 1); layout(); } }, ratios.map((r) => h('option', { value: r.value, selected: Math.abs(r.value - st.ratio) < 0.001 }, r.label)))) : null;
+    const outI = h('input', { type: 'number', min: '100', max: '4000', step: '50', value: st.out, onchange: () => { st.out = clamp(num(outI.value, outW), 100, 4000); place(); } });
+    const body = h('div', {}, hint ? h('div', { class: 'muted', style: { marginBottom: '6px' } }, hint) : null, rsel, frame, info, h('label', { class: 'f' }, 'Zoom (también con la rueda del ratón)', zr), h('label', { class: 'f' }, 'Ancho de salida (px)', outI), h('div', { class: 'muted' }, 'Arrastra la imagen para encuadrarla.'));
+    modal(title, body, { foot: [{ label: 'Cancelar', fn: () => res(null) }, { label: 'Recortar', cls: 'pri', fn: async () => {
+      const s = sc(), ow = st.out, oh = Math.max(1, Math.round(st.out / st.ratio)); const c = document.createElement('canvas'); c.width = ow; c.height = oh;
+      c.getContext('2d').drawImage(img, -st.px / s, -st.py / s, FW / s, FH / s, 0, 0, ow, oh);
+      try { const blob = await toBlobP(c); if (!blob) throw new Error('vacío'); res({ blob, w: ow, h: oh }); } catch { toast('El navegador no dejó exportar esa imagen (origen externo sin permiso). Súbela desde tu dispositivo.', 5000); res(null); }
+    } }] });
+    layout();
+  });
+}
+/** Recorta una imagen conocida (por ruta) y deja el resultado como archivo nuevo. */
+async function cropAsset(srcPath, ratio, { folder = 'cromos', name = 'recorte', outW = 900, ratios, title, hint } = {}) {
+  const url = assetUrl(srcPath); if (!url) { toast('No hay vista previa de esa imagen: súbela de nuevo o escribe la URL del sitio en Más'); return null; }
+  const r = await cropImage({ url, ratio, ratios, outW, title, hint }); if (!r) return null;
+  const path = uniquePath(folder, slug(name) + '.webp'); stageBlob(path, r.blob); return path;
+}
+const RATIO_LIST = [{ label: 'Retrato 2:3', value: 2 / 3 }, { label: 'Retrato 3:4', value: 3 / 4 }, { label: 'Cuadrado 1:1', value: 1 }, { label: 'Horizontal 4:3', value: 4 / 3 }, { label: 'Horizontal 3:2', value: 3 / 2 }, { label: 'Panorámico 16:9', value: 16 / 9 }];
+const frameRatio = (l) => (num(l.w) * aspect()) / Math.max(0.1, num(l.h, 1));
+async function cropStickerForSlot(l) {
+  const st = stickerById(l.sticker); if (!st || !st.image) return toast('Ese cromo todavía no tiene imagen');
+  const p = await cropAsset(st.image, frameRatio(l), { folder: 'cromos', name: st.stickerId, outW: 800, title: `Recortar «${st.name}» al tamaño de su casilla`, hint: 'El marco tiene la proporción exacta de la casilla: así se verá igual en el álbum.' });
+  if (p) { st.image = p; commit(); }
+}
+async function cropLayerImage(l) {
+  const p = await cropAsset(l.src, frameRatio(l), { folder: 'decoraciones', name: (l.src || 'img').split('/').pop().replace(/\.[^.]+$/, '') + '-recorte', outW: 1200, title: 'Recortar al marco de la capa', hint: 'El marco tiene la proporción de esta capa en la página.' });
+  if (p) { l.src = p; refreshLayerEl(l); commit(); }
+}
+async function cropPageBg(page) {
+  if (!page.background?.src) return toast('La página no tiene imagen de fondo');
+  const p = await cropAsset(page.background.src, aspect(), { folder: 'fondos', name: page.pageId + '-fondo', outW: 1600, title: 'Recortar el fondo al tamaño de la página', hint: 'La proporción es la de la página del álbum.' });
+  if (p) { page.background.src = p; commit(); }
+}
+
 /* =====================  TEXTO → IMAGEN  ===================== */
 const GENERIC = new Set(['serif', 'sans-serif', 'cursive', 'monospace', 'fantasy']);
+async function renderShapedText(o, depth = 0) {
+  const q = (f) => (GENERIC.has(f) ? f : `"${f}"`); const px = o.size; const font = `${o.italic ? 'italic ' : ''}${o.bold ? '700' : '400'} ${px}px ${q(o.font)}, serif`;
+  const tmp = document.createElement('canvas').getContext('2d'); tmp.font = font;
+  const chars = Array.from((o.text || ' ').replace(/\n/g, ' ')); const cw = chars.map((c) => tmp.measureText(c).width + num(o.spacing)); const L = Math.max(1, cw.reduce((a, b) => a + b, 0));
+  const pts = []; let acc = 0;
+  for (let i = 0; i < chars.length; i++) {
+    const s = acc + cw[i] / 2 - L / 2; acc += cw[i]; let x = s, y = 0, rot = 0;
+    if (o.shape === 'arco') { const c = num(o.curve) / 100; if (Math.abs(c) > 0.01) { const th = Math.abs(c) * Math.PI * 2 * 0.98, R = L / th, phi = s / R; if (c > 0) { x = R * Math.sin(phi); y = -R * Math.cos(phi); rot = phi; } else { x = R * Math.sin(phi); y = R * Math.cos(phi); rot = -phi; } } }
+    else if (o.shape === 'onda') { const A = num(o.amp) / 100 * px, k = 2 * Math.PI * num(o.waves, 1) / L, t = s + L / 2; y = A * Math.sin(k * t); rot = Math.atan(A * k * Math.cos(k * t)); }
+    pts.push({ ch: chars[i], x, y, rot });
+  }
+  const pad = Math.ceil(o.strokeW + o.shadowBlur + Math.abs(o.shadowX) + Math.abs(o.shadowY) + px * 0.2), r = px * 0.8;
+  const minX = Math.min(...pts.map((p) => p.x - r)), maxX = Math.max(...pts.map((p) => p.x + r)), minY = Math.min(...pts.map((p) => p.y - r)), maxY = Math.max(...pts.map((p) => p.y + r));
+  const W = Math.ceil(maxX - minX + 2 * pad), H = Math.ceil(maxY - minY + 2 * pad);
+  if (Math.max(W, H) > 4000 && depth < 2) { const k = 3900 / Math.max(W, H); return renderShapedText({ ...o, size: o.size * k, strokeW: o.strokeW * k, shadowBlur: o.shadowBlur * k, shadowX: o.shadowX * k, shadowY: o.shadowY * k, spacing: num(o.spacing) * k }, depth + 1); }
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const ctx = c.getContext('2d', { willReadFrequently: true }); const ox = pad - minX, oy = pad - minY;
+  ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+  const shadow = () => { if (o.shadowBlur || o.shadowX || o.shadowY) { ctx.shadowColor = o.shadowColor; ctx.shadowBlur = o.shadowBlur; ctx.shadowOffsetX = o.shadowX; ctx.shadowOffsetY = o.shadowY; } };
+  for (const p of pts) {
+    ctx.save(); ctx.translate(ox + p.x, oy + p.y); ctx.rotate(p.rot); let fill = o.color; if (o.gradient) { const g = ctx.createLinearGradient(0, -px / 2, 0, px / 2); g.addColorStop(0, o.color); g.addColorStop(1, o.color2); fill = g; }
+    if (o.strokeW > 0) { ctx.save(); shadow(); ctx.lineWidth = o.strokeW * 2; ctx.strokeStyle = o.strokeColor; ctx.strokeText(p.ch, 0, 0); ctx.restore(); ctx.fillStyle = fill; ctx.fillText(p.ch, 0, 0); }
+    else { ctx.save(); shadow(); ctx.fillStyle = fill; ctx.fillText(p.ch, 0, 0); ctx.restore(); }
+    ctx.restore();
+  }
+  return trimCanvas(c);
+}
 async function renderTextImage(o) {
   const q = (f) => (GENERIC.has(f) ? f : `"${f}"`);
   let px = o.size; const fontOf = (p) => `${o.italic ? 'italic ' : ''}${o.bold ? '700' : '400'} ${p}px ${q(o.font)}, serif`;
   await document.fonts.load(fontOf(px), o.text || 'A').catch(() => {});
+  if ((o.shape || 'recto') !== 'recto') return renderShapedText(o);
   const lines = (o.text || ' ').split('\n'); const c = document.createElement('canvas'); let ctx = c.getContext('2d', { willReadFrequently: true });
   const setf = (cx, p) => { cx.font = fontOf(p); if ('letterSpacing' in cx) cx.letterSpacing = o.spacing + 'px'; };
   setf(ctx, px); let widths = lines.map((l) => ctx.measureText(l).width); let maxW = Math.max(...widths, 1);
@@ -989,23 +1079,25 @@ async function renderTextImage(o) {
     if (o.strokeW > 0) { ctx.save(); if (o.shadowBlur || o.shadowX || o.shadowY) { ctx.shadowColor = o.shadowColor; ctx.shadowBlur = o.shadowBlur; ctx.shadowOffsetX = o.shadowX; ctx.shadowOffsetY = o.shadowY; } ctx.lineWidth = o.strokeW * 2; ctx.strokeStyle = o.strokeColor; ctx.strokeText(ln, ax, y); ctx.restore(); ctx.fillStyle = fill; ctx.fillText(ln, ax, y); }
     else { ctx.save(); if (o.shadowBlur || o.shadowX || o.shadowY) { ctx.shadowColor = o.shadowColor; ctx.shadowBlur = o.shadowBlur; ctx.shadowOffsetX = o.shadowX; ctx.shadowOffsetY = o.shadowY; } ctx.fillStyle = fill; ctx.fillText(ln, ax, y); ctx.restore(); }
   });
-  const d = ctx.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
-  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 6) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  if (x1 < x0) return c; const m = 2; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(c.width - 1, x1 + m); y1 = Math.min(c.height - 1, y1 + m);
-  const out = document.createElement('canvas'); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1; out.getContext('2d').drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height); return out;
+  return trimCanvas(c);
 }
 function textDialog(layer, presetText) {
   const m = layer?.editor?.kind === 'text' ? layer.editor : {};
-  const o = { text: m.text ?? presetText ?? 'Texto', font: m.font ?? (S.fonts[0]?.family || 'Georgia'), size: m.size ?? 160, bold: m.bold ?? false, italic: m.italic ?? false, color: m.color ?? '#ffffff', gradient: m.gradient ?? false, color2: m.color2 ?? '#f6b7de', strokeW: m.strokeW ?? 8, strokeColor: m.strokeColor ?? '#5b2da8', shadowColor: m.shadowColor ?? '#00000088', shadowBlur: m.shadowBlur ?? 10, shadowX: m.shadowX ?? 4, shadowY: m.shadowY ?? 6, align: m.align ?? 'center', lineHeight: m.lineHeight ?? 1.1, spacing: m.spacing ?? 0 };
-  const prev = h('div', { class: 'chk' }); let cv = null, tm;
+  const o = { text: m.text ?? presetText ?? 'Texto', font: m.font ?? (S.fonts[0]?.family || 'Georgia'), size: m.size ?? 160, bold: m.bold ?? false, italic: m.italic ?? false, color: m.color ?? '#ffffff', gradient: m.gradient ?? false, color2: m.color2 ?? '#f6b7de', strokeW: m.strokeW ?? 8, strokeColor: m.strokeColor ?? '#5b2da8', shadowColor: m.shadowColor ?? '#00000088', shadowBlur: m.shadowBlur ?? 10, shadowX: m.shadowX ?? 4, shadowY: m.shadowY ?? 6, align: m.align ?? 'center', lineHeight: m.lineHeight ?? 1.1, spacing: m.spacing ?? 0, shape: m.shape ?? 'recto', curve: m.curve ?? 40, amp: m.amp ?? 25, waves: m.waves ?? 1.5 };
+  const prev = h('div', { class: 'chk' }); let cv = null, tm; const refs = {};
   const draw = () => { clearTimeout(tm); tm = setTimeout(async () => { cv = await renderTextImage(o); prev.replaceChildren(cv); }, 120); };
-  const bind = (k, el, type) => { const fn = () => { o[k] = type === 'n' ? num(el.value) : type === 'b' ? el.checked : el.value; draw(); }; el.addEventListener('input', fn); return el; };
+  const bind = (k, el, type) => { refs[k] = el; const fn = () => { o[k] = type === 'n' ? num(el.value) : type === 'b' ? el.checked : el.value; draw(); }; el.addEventListener('input', fn); return el; };
   const nfield = (k, label, min, max, step = 1) => h('label', { class: 'f' }, label, bind(k, h('input', { type: 'number', min, max, step, value: o[k] }), 'n'));
   const cfield = (k, label) => h('label', { class: 'f' }, label, bind(k, h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(o[k]) ? o[k] : '#000000' })));
   const fontSel = h('select', {}, [...S.fonts.map((f) => h('option', { value: f.family, selected: f.family === o.font }, '★ ' + f.name)), ...SYS_FONTS.map((f) => h('option', { value: f, selected: f === o.font }, f))]); bind('font', fontSel);
   const ta = bind('text', h('textarea', { style: { minHeight: '70px' } }, o.text));
   const shadowHex = h('input', { type: 'color', value: '#000000', oninput: () => { o.shadowColor = shadowHex.value + '99'; draw(); } });
+  const shapeSel = bind('shape', h('select', {}, [['recto', 'Recto'], ['arco', 'Curvo / arco / círculo'], ['onda', 'Ola']].map(([v, t]) => h('option', { value: v, selected: o.shape === v }, t))));
+  const preset = (label, vals) => h('button', { class: 'b sm', onclick: () => { Object.assign(o, vals); for (const k of ['shape', 'curve', 'amp', 'waves']) if (refs[k]) refs[k].value = o[k]; draw(); } }, label);
   const body = h('div', { class: 'g2' }, h('div', {}, h('label', { class: 'f' }, 'Texto', ta), h('label', { class: 'f' }, 'Fuente', fontSel), S.fonts.length ? null : h('div', { class: 'muted warn' }, 'Sube fuentes en Recursos → Fuentes para verlas aquí.'),
+    h('div', { class: 'sec-h' }, 'Forma del texto'), h('div', { class: 'row wrap' }, preset('Recto', { shape: 'recto' }), preset('Media luna ∩', { shape: 'arco', curve: 45 }), preset('Sonrisa ∪', { shape: 'arco', curve: -45 }), preset('Círculo', { shape: 'arco', curve: 100 }), preset('Ola', { shape: 'onda', amp: 25, waves: 1.5 })),
+    h('label', { class: 'f' }, 'Forma', shapeSel), h('div', { class: 'g3' }, nfield('curve', 'Curvatura (−100 a 100)', -100, 100, 5), nfield('amp', 'Altura de ola %', 0, 100, 5), nfield('waves', 'Nº de olas', 0.5, 8, 0.25)),
+    h('div', { class: 'muted' }, 'Curvo y ola usan una sola línea (los saltos de línea se vuelven espacios). Curvatura 100 = círculo completo; negativo = hacia abajo.'),
     h('div', { class: 'g3' }, nfield('size', 'Tamaño px', 20, 600, 5), nfield('lineHeight', 'Interlínea', 0.6, 2, 0.05), nfield('spacing', 'Espaciado', -10, 40, 1)),
     h('div', { class: 'row' }, h('label', {}, bind('bold', h('input', { type: 'checkbox', checked: o.bold }), 'b'), ' Negrita'), h('label', {}, bind('italic', h('input', { type: 'checkbox', checked: o.italic }), 'b'), ' Cursiva'),
       h('label', { class: 'f', style: { margin: 0 } }, bind('align', h('select', {}, ['left', 'center', 'right'].map((v) => h('option', { value: v, selected: o.align === v }, v)))))),
@@ -1020,30 +1112,70 @@ function textDialog(layer, presetText) {
   } }] });
 }
 
-/* =====================  FOTO EN PIEZAS  ===================== */
+/* =====================  FOTO EN PIEZAS (recorta y corta)  ===================== */
+async function cutPieces(blob, cols, rows, maxW = 1000) {
+  const url = URL.createObjectURL(blob); const img = await loadForCanvas(url); const out = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const sx = Math.round(c * img.naturalWidth / cols), ex = Math.round((c + 1) * img.naturalWidth / cols), sy = Math.round(r * img.naturalHeight / rows), ey = Math.round((r + 1) * img.naturalHeight / rows);
+    const pw = ex - sx, ph = ey - sy, k = Math.min(1, maxW / pw); const cv = document.createElement('canvas'); cv.width = Math.round(pw * k); cv.height = Math.round(ph * k);
+    cv.getContext('2d').drawImage(img, sx, sy, pw, ph, 0, 0, cv.width, cv.height); out.push(await toBlobP(cv));
+  }
+  URL.revokeObjectURL(url); return out;
+}
 async function puzzleDialog() {
   const files = await pickFiles('image/*', false); const f = files[0]; if (!f) return;
-  const url = URL.createObjectURL(f); let im; try { im = await loadImageEl(url); } catch { return toast('No se pudo leer la imagen'); }
-  const ar = im.naturalWidth / im.naturalHeight; const base = slug(f.name.replace(/\.[^.]+$/, '')).toUpperCase();
-  const o = { puzzleId: 'FOTO-' + base, name: f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '), pieces: 6, orientation: ar >= 1 ? 'horizontal' : 'vertical', category: 'momentos', rarity: 'normal', finish: 'brillante', memberId: '', addToPage: true };
-  const prev = h('div', { style: { position: 'relative', width: '100%', maxWidth: '420px', aspectRatio: String(ar), background: `url("${url}") center/100% 100%`, borderRadius: '6px', overflow: 'hidden' } });
-  const grid = h('div', { style: { position: 'absolute', inset: 0 } }); prev.append(grid);
-  const colsOf = () => (o.orientation === 'vertical' ? 2 : o.pieces === 6 ? 3 : 2);
-  const drawG = () => { const c = colsOf(), r = o.pieces / c; grid.style.backgroundImage = `linear-gradient(90deg,transparent calc(100% - 1px),#fff 0),linear-gradient(transparent calc(100% - 1px),#fff 0)`; grid.style.backgroundSize = `calc(100%/${c}) 100%,100% calc(100%/${r})`; info.textContent = `${c} columnas × ${r} filas · proporción ${round(ar, 2)}`; };
+  const P = { blob: f, url: URL.createObjectURL(f), ar: 1, name: f.name.replace(/\.[^.]+$/, '') };
+  try { const im = await loadImageEl(P.url); P.ar = im.naturalWidth / im.naturalHeight; } catch { return toast('No se pudo leer la imagen'); }
+  const base = slug(P.name).toUpperCase();
+  const o = { puzzleId: 'FOTO-' + base, name: P.name.replace(/[-_]+/g, ' '), pieces: 6, orientation: P.ar >= 1 ? 'horizontal' : 'vertical', category: 'momentos', rarity: 'normal', finish: 'brillante', memberId: '', addToPage: true, makePieces: true };
+  const prev = h('div', { style: { position: 'relative', width: '100%', maxWidth: '420px', borderRadius: '6px', overflow: 'hidden' } }); const grid = h('div', { style: { position: 'absolute', inset: 0 } }); prev.append(grid);
   const info = h('div', { class: 'muted' });
+  const colsOf = () => (o.orientation === 'vertical' ? 2 : o.pieces === 6 ? 3 : 2);
+  const drawG = () => { prev.style.aspectRatio = String(P.ar); prev.style.background = `url("${P.url}") center/100% 100%`; const c = colsOf(), r = o.pieces / c; grid.style.backgroundImage = 'linear-gradient(90deg,transparent calc(100% - 1px),#fff 0),linear-gradient(transparent calc(100% - 1px),#fff 0)'; grid.style.backgroundSize = `calc(100%/${c}) 100%,100% calc(100%/${r})`; info.textContent = `${c} columnas × ${r} filas · proporción de la foto ${round(P.ar, 2)}`; };
   const T = (k, label) => h('label', { class: 'f' }, label, h('input', { type: 'text', value: o[k], oninput: (e) => (o[k] = e.target.value) }));
-  const body = h('div', { class: 'g2' }, h('div', {}, prev, info), h('div', {}, T('puzzleId', 'puzzleId'), T('name', 'Nombre de la foto'),
-    h('div', { class: 'g2' }, h('label', { class: 'f' }, 'Piezas', h('select', { onchange: (e) => { o.pieces = num(e.target.value); drawG(); } }, [4, 6].map((n) => h('option', { value: n, selected: n === 6 }, n)))), h('label', { class: 'f' }, 'Orientación', h('select', { onchange: (e) => { o.orientation = e.target.value; drawG(); } }, ['horizontal', 'vertical'].map((v) => h('option', { value: v, selected: v === o.orientation }, v))))),
+  const orient = h('select', { onchange: (e) => { o.orientation = e.target.value; drawG(); } }, ['horizontal', 'vertical'].map((v) => h('option', { value: v, selected: v === o.orientation }, v)));
+  const doCrop = async () => {
+    const pageRatio = (84 * aspect()) / 66; const r = await cropImage({ url: P.url, ratios: [{ label: 'Como está (sin recortar)', value: P.ar }, { label: 'Horizontal 3:2', value: 1.5 }, { label: 'Vertical 2:3', value: 2 / 3 }, { label: 'Horizontal 4:3', value: 4 / 3 }, { label: 'Vertical 3:4', value: 0.75 }, { label: 'Cuadrado 1:1', value: 1 }, { label: 'Panorámico 16:9', value: 16 / 9 }, { label: `Ocupar bien la página (${round(pageRatio, 2)})`, value: pageRatio }], ratio: P.ar, outW: 1800, title: 'Recortar la foto antes de dividirla', hint: 'Elige la proporción final de la foto completa; después se divide en piezas exactas.' });
+    if (!r) return; URL.revokeObjectURL(P.url); P.blob = r.blob; P.url = URL.createObjectURL(r.blob); P.ar = r.w / r.h; o.orientation = P.ar >= 1 ? 'horizontal' : 'vertical'; orient.value = o.orientation; drawG();
+  };
+  const body = h('div', { class: 'g2' }, h('div', {}, prev, info, h('div', { class: 'row' }, h('button', { class: 'b', onclick: doCrop }, '✂ Recortar foto…'), h('button', { class: 'b', onclick: async () => {
+      const c = colsOf(), r = o.pieces / c; const bl = await cutPieces(P.blob, c, r); const list = [{ path: `${slug(o.puzzleId)}-completa.webp`, data: new Uint8Array(await P.blob.arrayBuffer()) }];
+      for (let i = 0; i < bl.length; i++) list.push({ path: `${slug(o.puzzleId)}-${i + 1}.webp`, data: new Uint8Array(await bl[i].arrayBuffer()) });
+      download(`${slug(o.puzzleId)}-piezas.zip`, makeZip(list)); toast(`${bl.length} piezas descargadas`); } }, '⬇ Descargar piezas'))),
+    h('div', {}, T('puzzleId', 'puzzleId'), T('name', 'Nombre de la foto'),
+    h('div', { class: 'g2' }, h('label', { class: 'f' }, 'Piezas', h('select', { onchange: (e) => { o.pieces = num(e.target.value); drawG(); } }, [4, 6].map((n) => h('option', { value: n, selected: n === 6 }, n)))), h('label', { class: 'f' }, 'Orientación', orient)),
     h('div', { class: 'g2' }, T('category', 'Categoría'), h('label', { class: 'f' }, 'Rareza', h('select', { onchange: (e) => (o.rarity = e.target.value) }, RARITIES.map((r) => h('option', { value: r }, r))))),
-    h('label', {}, h('input', { type: 'checkbox', checked: true, onchange: (e) => (o.addToPage = e.target.checked) }), ' Colocar la foto en la página actual'), h('p', { class: 'muted' }, 'Se crean las piezas como cromos independientes (ID-1…ID-N) y el puzzle. Vertical = 2 columnas; horizontal de 6 = 3 columnas.')));
+    h('label', {}, h('input', { type: 'checkbox', checked: true, onchange: (e) => (o.makePieces = e.target.checked) }), ' Guardar también la imagen exacta de cada pieza (recomendado)'), h('br'),
+    h('label', {}, h('input', { type: 'checkbox', checked: true, onchange: (e) => (o.addToPage = e.target.checked) }), ' Colocar la foto en la página actual'),
+    h('p', { class: 'muted' }, 'Vertical = 2 columnas; horizontal de 6 = 3 columnas. Cada pieza se corta con medidas exactas, sin separaciones.')));
   drawG();
-  modal('Foto en piezas', body, { wide: true, foot: [{ label: 'Cancelar', fn: () => URL.revokeObjectURL(url) }, { label: 'Crear', cls: 'pri', fn: async () => {
+  modal('Foto en piezas', body, { wide: true, foot: [{ label: 'Cancelar', fn: () => URL.revokeObjectURL(P.url) }, { label: 'Crear', cls: 'pri', fn: async () => {
     o.puzzleId = o.puzzleId.trim(); if (!o.puzzleId) { toast('Falta el puzzleId'); return false; } if (puzzleById(o.puzzleId)) { toast('Ya existe ese puzzleId'); return false; }
-    const path = await stageFile(f, 'fotos'); const ids = []; let n = nextNumber();
-    for (let i = 0; i < o.pieces; i++) { const id = `${o.puzzleId}-${i + 1}`; if (stickerById(id)) { toast('Ya existe el cromo ' + id); return false; } ids.push(id); S.cromos.stickers.push({ stickerId: id, name: `${o.name} · pieza ${i + 1}`, description: '', image: '', category: o.category, memberId: o.memberId, albumId: '', tourId: '', number: n++, rarity: o.rarity, finish: o.finish, available: true, puzzleId: o.puzzleId, pieceIndex: i }); }
-    S.cromos.puzzles.push({ puzzleId: o.puzzleId, image: path, pieces: o.pieces, orientation: o.orientation, aspect: round(ar, 4), stickerIds: ids });
-    if (o.addToPage && curPage()) { let w = 84, hh = w * aspect() / ar; if (hh > 66) { hh = 66; w = hh * ar / aspect(); } addLayer({ type: 'puzzle', puzzleId: o.puzzleId, x: round((100 - w) / 2), y: round(Math.max(2, (100 - hh) / 2)), w: round(w), h: round(hh) }); } else commit();
+    const ids = []; for (let i = 0; i < o.pieces; i++) { const id = `${o.puzzleId}-${i + 1}`; if (stickerById(id)) { toast('Ya existe el cromo ' + id); return false; } ids.push(id); }
+    const path = uniquePath('fotos', slug(o.puzzleId) + '.webp'); stageBlob(path, P.blob);
+    let pieceBlobs = null; if (o.makePieces) { const c = colsOf(); pieceBlobs = await cutPieces(P.blob, c, o.pieces / c); }
+    let n = nextNumber();
+    ids.forEach((id, i) => { let img = ''; if (pieceBlobs) { img = uniquePath('cromos', slug(id) + '.webp'); stageBlob(img, pieceBlobs[i]); }
+      S.cromos.stickers.push({ stickerId: id, name: `${o.name} · pieza ${i + 1}`, description: '', image: img, category: o.category, memberId: o.memberId, albumId: '', tourId: '', number: n++, rarity: o.rarity, finish: o.finish, available: true, puzzleId: o.puzzleId, pieceIndex: i }); });
+    S.cromos.puzzles.push({ puzzleId: o.puzzleId, image: path, pieces: o.pieces, orientation: o.orientation, aspect: round(P.ar, 4), stickerIds: ids });
+    if (o.addToPage && curPage()) { let w = 84, hh = w * aspect() / P.ar; if (hh > 66) { hh = 66; w = hh * P.ar / aspect(); } addLayer({ type: 'puzzle', puzzleId: o.puzzleId, x: round((100 - w) / 2), y: round(Math.max(2, (100 - hh) / 2)), w: round(w), h: round(hh) }); } else commit();
     toast(`Foto creada: ${o.pieces} piezas`); } }] });
+}
+
+/* =====================  CASILLAS: ELEGIR O CREAR SIN IMAGEN  ===================== */
+function slotChoice() {
+  let close; const opt = (t, d, fn) => h('div', { class: 'card', style: { cursor: 'pointer' }, onclick: () => { close(); fn(); } }, h('b', {}, t), h('div', { class: 'muted' }, d));
+  close = modal('Agregar casillas de cromo', h('div', {}, opt('Crear casillas nuevas (sin imagen)', 'Solo el espacio vacío, con su número. Las imágenes las pones después.', newSlotsDialog), opt('Elegir cromos que ya existen', 'Usa cromos del catálogo (con o sin imagen).', async () => { const r = await stickerPicker(true); if (r?.length) addSlots(r); })), { foot: [{ label: 'Cancelar' }] });
+}
+function newSlotsDialog() {
+  const v = { prefix: 'BTS-NUEVO-', count: 4, rarity: 'normal', category: '' };
+  const f = (k, label, type = 'text') => h('label', { class: 'f' }, label, h('input', { type, value: v[k], oninput: (e) => (v[k] = type === 'number' ? num(e.target.value) : e.target.value) }));
+  modal('Casillas nuevas sin imagen', h('div', {}, f('prefix', 'Prefijo del stickerId (ej. BTS-JIN-)'), f('count', 'Cuántas casillas', 'number'), f('category', 'Categoría (opcional)'), h('label', { class: 'f' }, 'Rareza', h('select', { onchange: (e) => (v.rarity = e.target.value) }, RARITIES.map((r) => h('option', { value: r }, r)))),
+    h('p', { class: 'muted' }, 'Se crean los cromos (sin imagen, con número consecutivo) y sus casillas en esta página. Después puedes ponerles imagen desde la pestaña Cromos.')),
+    { foot: [{ label: 'Cancelar' }, { label: 'Crear casillas', cls: 'pri', fn: () => {
+      const n = clamp(Math.round(v.count), 1, 30); const ids = []; let k = 1;
+      for (let i = 0; i < n; i++) { let id; do { id = v.prefix + String(k++).padStart(3, '0'); } while (stickerById(id)); const num_ = nextNumber(); S.cromos.stickers.push({ stickerId: id, name: 'Cromo ' + num_, description: '', image: '', category: v.category, memberId: '', albumId: '', tourId: '', number: num_, rarity: v.rarity, finish: '', available: true }); ids.push(id); }
+      addSlots(ids); } }] });
 }
 
 /* =====================  ABRIR  ===================== */
@@ -1146,10 +1278,10 @@ async function exportZipOut(out) {
 function bindUI() {
   $('#bOpen').onclick = openDialog; $('#bNew').onclick = newProject; $('#bUndo').onclick = undo; $('#bRedo').onclick = redo; $('#bExport').onclick = exportDialog; $('#bVal').onclick = validationDialog;
   $('#aText').onclick = () => textDialog(null); $('#aImg').onclick = async () => { const p = await pickAsset('image', 'decoraciones'); if (p) addImageLayer(p); };
-  $('#aSlot').onclick = async () => { const r = await stickerPicker(true); if (r?.length) addSlots(r); }; $('#aPuz').onclick = puzzleDialog; $('#aAud').onclick = async () => { const p = await pickAsset('audio', 'audio'); if (p) addAudio(p); };
+  $('#aSlot').onclick = slotChoice; $('#aPuz').onclick = puzzleDialog; $('#aAud').onclick = async () => { const p = await pickAsset('audio', 'audio'); if (p) addAudio(p); };
   $('#aDeco').onclick = () => { S.tab = 'assets'; renderLeft(); if (matchMedia('(max-width:1060px)').matches) toggleDrawer('#left', true); };
   $('#zoom').oninput = (e) => setZoom(num(e.target.value, 1)); $('#zfit').onclick = () => setZoom(1);
-  $('#snap').onchange = (e) => (S.snap = e.target.checked); $('#grid').onchange = (e) => { S.grid = e.target.checked; renderStage(); }; $('#ghost').onchange = (e) => { S.ghost = e.target.value; renderStage(); };
+  $('#traces').onchange = (e) => { S.traces = e.target.checked; renderStage(); }; $('#snap').onchange = (e) => (S.snap = e.target.checked); $('#grid').onchange = (e) => { S.grid = e.target.checked; renderStage(); }; $('#ghost').onchange = (e) => { S.ghost = e.target.value; renderStage(); };
   $('#dl').onclick = () => toggleDrawer('#left'); $('#dr').onclick = () => toggleDrawer('#right'); $('#cl').onclick = closeDrawers; $('#cr').onclick = closeDrawers; $('#scrim').onclick = closeDrawers;
   window.addEventListener('resize', () => renderStage());
   window.addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
