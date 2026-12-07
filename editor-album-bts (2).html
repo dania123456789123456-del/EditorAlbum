@@ -1,0 +1,1171 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Editor · BTS Purple Universe</title>
+<style>
+:root{--bg:#120a26;--p1:#1c1136;--p2:#26194a;--p3:#33225f;--line:#ffffff1f;--tx:#f2eaff;--mut:#b7a6dc;--vio:#8a4fe0;--vio2:#a77bf0;--gold:#f2c46d;--bad:#ff7a98;--ok:#7fe0b4;--r:10px}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;max-width:100vw;overflow:hidden}
+body{background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto 1fr}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+[hidden]{display:none!important}
+/* barra superior */
+#tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px;background:var(--p1);border-bottom:1px solid var(--line)}
+#tb .grp{display:flex;gap:4px;align-items:center;padding-right:8px;margin-right:2px;border-right:1px solid var(--line)}
+#tb .grp:last-child{border:0}
+.b{border:1px solid var(--line);background:var(--p2);border-radius:8px;padding:6px 10px;white-space:nowrap}
+.b:hover{background:var(--p3)}
+.b.pri{background:linear-gradient(160deg,#9a63f0,#7a3fd0);border-color:transparent;font-weight:700}
+.b.on{background:var(--vio);border-color:transparent}
+.b:disabled{opacity:.4;cursor:not-allowed}
+.b.sm{padding:3px 8px;font-size:12px}
+.b.bad{background:#5a1630;border-color:#ff7a9855}
+.brand{font-weight:800;letter-spacing:.02em;color:var(--vio2);margin-right:6px}
+#dirty{font-size:12px;color:var(--gold)}
+/* layout */
+#app{display:grid;grid-template-columns:310px minmax(0,1fr) 330px;min-height:0}
+aside{background:var(--p1);min-height:0;display:flex;flex-direction:column}
+#left{border-right:1px solid var(--line)} #right{border-left:1px solid var(--line)}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;padding:6px;border-bottom:1px solid var(--line)}
+.tab{flex:1;border:0;background:transparent;border-radius:7px;padding:6px 4px;font-size:12px;color:var(--mut)}
+.tab[aria-selected=true]{background:var(--p3);color:#fff;font-weight:700}
+.pane{overflow:auto;padding:10px;min-height:0;flex:1}
+.pane h3{margin:14px 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+.pane h3:first-child{margin-top:0}
+.row{display:flex;gap:6px;align-items:center;margin:4px 0}
+.row>*{min-width:0}
+.row.wrap{flex-wrap:wrap}
+.grow{flex:1}
+label.f{display:grid;gap:3px;margin:7px 0;font-size:12px;color:var(--mut)}
+input[type=text],input[type=number],input[type=search],input[type=url],input[type=password],select,textarea{width:100%;background:#0d0720;border:1px solid var(--line);border-radius:7px;padding:6px 8px}
+input[type=color]{width:100%;height:32px;padding:2px;background:#0d0720;border:1px solid var(--line);border-radius:7px}
+input[type=range]{width:100%}
+textarea{resize:vertical;min-height:60px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.muted{color:var(--mut);font-size:12px}
+.card{background:var(--p2);border:1px solid var(--line);border-radius:var(--r);padding:8px;margin:6px 0}
+.item{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;background:var(--p2);margin:3px 0;border:1px solid transparent;cursor:pointer}
+.item:hover{border-color:var(--line)}
+.item.sel{border-color:var(--vio2);background:var(--p3)}
+.item .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .s{font-size:11px;color:var(--mut)}
+.item .ib{border:0;background:transparent;padding:2px 5px;border-radius:5px;color:var(--mut)}
+.item .ib:hover{background:#ffffff1c;color:#fff}
+.sec-h{margin:10px 0 4px;font-weight:700;color:var(--vio2);font-size:12px}
+.thumb{width:34px;height:34px;border-radius:6px;object-fit:cover;background:repeating-conic-gradient(#2c2147 0 25%,#1f1636 0 50%) 0 0/10px 10px;flex:none}
+.grid-a{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}
+.tile{position:relative;aspect-ratio:1;border-radius:8px;border:1px solid var(--line);overflow:hidden;cursor:pointer;background:repeating-conic-gradient(#2c2147 0 25%,#1f1636 0 50%) 0 0/12px 12px}
+.tile:hover{border-color:var(--vio2)}
+.tile img{width:100%;height:100%;object-fit:contain}
+.tile .n{position:absolute;left:0;right:0;bottom:0;font-size:10px;padding:1px 3px;background:#000a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:10px;text-align:center;color:var(--mut);margin:6px 0}
+.drop.over{border-color:var(--gold);color:var(--gold)}
+.warn{color:var(--gold)} .err{color:var(--bad)} .ok{color:var(--ok)}
+/* centro */
+#center{position:relative;z-index:0;display:grid;grid-template-rows:auto 1fr auto;min-width:0;min-height:0;background:radial-gradient(circle at 50% 30%,#241546,#0e0721)}
+#ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mut)}
+#ctl select{width:auto}
+#viewport{overflow:auto;padding:26px;display:grid;place-items:center;min-height:0;position:relative}
+#spread{display:flex;gap:0;align-items:flex-start;margin:auto}
+.pgw{position:relative;flex:none}
+.pg{position:relative;width:100%;overflow:hidden;container-type:inline-size;box-shadow:0 10px 40px #000a;background:#fff;user-select:none;-webkit-user-select:none}
+.pgw.ghost{opacity:.62}.pgw.ghost .ly{pointer-events:none!important}
+.pgw.ghost .pg{box-shadow:none}
+.pgw.gl{margin-right:-1px}.pgw.gr{margin-left:-1px}
+.ly{position:absolute;touch-action:none;cursor:move;transform-origin:center center}
+.ly img.im{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.ly .miss{width:100%;height:100%;display:grid;place-items:center;border:1px dashed #8a4fe0;color:#8a4fe0;font-size:2.4cqw;text-align:center;background:#ffffff66;pointer-events:none}
+.ly-text{white-space:pre-wrap;line-height:1.15;word-break:break-word}
+.ly-slot .sl{position:absolute;inset:0;border:.5cqw dashed #8a4fe0;background:#ffffffb8;overflow:hidden;display:grid;place-items:center;text-align:center;color:#3a1c78;pointer-events:none}
+.ly-slot .sl img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ly-slot .sn{position:relative;font-weight:800;font-size:3.6cqw;line-height:1}
+.ly-slot .sm{position:relative;font-size:2cqw;max-width:90%;margin-top:.6cqw;overflow:hidden}
+.ly-slot .tag{position:absolute;left:.8cqw;top:.6cqw;background:#3a1c78;color:#fff;font-size:1.8cqw;padding:.1cqw .9cqw;border-radius:9cqw;z-index:2}
+.ly-puzzle .pz{position:absolute;inset:0;background-size:100% 100%;background-color:#d9c8f5;pointer-events:none}
+.ly-puzzle .gr{position:absolute;inset:0;pointer-events:none}
+.ly-audio .au{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(160deg,#9a63f0,#6d3bc4);color:#fff;font-size:5cqw;box-shadow:0 .6cqw 1.6cqw #0005;overflow:hidden;pointer-events:none}
+.ly-audio .au img{width:100%;height:100%;object-fit:contain}
+.ly-audio .lb{position:absolute;left:50%;top:100%;transform:translateX(-50%);font-size:2.2cqw;white-space:nowrap;color:#3a1c78;background:#ffffffd0;border-radius:9cqw;padding:0 1.4cqw;pointer-events:none}
+/* superposición */
+.ov{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:9999}
+.sb{position:absolute;border:1.5px solid var(--vio2);box-shadow:0 0 0 1px #0007;pointer-events:none}
+.sb.multi{border-style:dashed}
+.hd{position:absolute;width:11px;height:11px;background:#fff;border:2px solid var(--vio);border-radius:3px;pointer-events:auto;margin:-6px 0 0 -6px;touch-action:none}
+.hd.rot{border-radius:50%;background:var(--gold);cursor:grab}
+.hd[data-h=nw],.hd[data-h=se]{cursor:nwse-resize}.hd[data-h=ne],.hd[data-h=sw]{cursor:nesw-resize}.hd[data-h=n],.hd[data-h=s]{cursor:ns-resize}.hd[data-h=e],.hd[data-h=w]{cursor:ew-resize}
+.gv,.gh{position:absolute;background:#ff4fd8;pointer-events:none}
+.gv{top:0;bottom:0;width:1px}.gh{left:0;right:0;height:1px}
+.gridl{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(#00000012 1px,transparent 1px),linear-gradient(90deg,#00000012 1px,transparent 1px);background-size:10% 7.5%}
+#status{padding:5px 10px;border-top:1px solid var(--line);font-size:12px;color:var(--mut);display:flex;gap:14px;flex-wrap:wrap}
+/* diálogos */
+.mb{position:fixed;inset:0;background:#0009;z-index:100;display:grid;place-items:center;padding:14px}
+.md{background:var(--p1);border:1px solid var(--line);border-radius:14px;width:min(94vw,720px);max-height:92vh;overflow:auto;padding:16px;box-shadow:0 20px 60px #000b}
+.md.wide{width:min(96vw,980px)}
+.md h2{margin:0 0 8px;font-size:18px}
+.md .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+.chk{background:repeating-conic-gradient(#d8d0e8 0 25%,#fff 0 50%) 0 0/14px 14px;border-radius:8px;display:grid;place-items:center;padding:10px;min-height:180px;overflow:auto}
+.chk canvas{max-width:100%;height:auto}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#fff;color:#2a1650;font-weight:700;padding:9px 16px;border-radius:99px;z-index:200;box-shadow:0 8px 30px #0008;max-width:90vw}
+.pill{display:inline-block;padding:0 7px;border-radius:99px;background:var(--p3);font-size:11px;color:var(--mut)}
+.issue{display:flex;gap:6px;padding:5px 7px;border-radius:7px;background:var(--p2);margin:3px 0;font-size:12px;cursor:pointer}
+.issue:hover{background:var(--p3)}
+pre.code{background:#0d0720;border:1px solid var(--line);border-radius:8px;padding:8px;overflow:auto;max-height:260px;font-size:12px}
+.drawer-btn{display:none}
+#scrim{position:fixed;inset:0;background:#0008;z-index:55}
+@media (max-width:1060px){
+  #app{grid-template-columns:minmax(0,1fr)}
+  aside{position:fixed;top:0;bottom:0;width:min(92vw,360px);z-index:60;transform:translateX(-105%);transition:transform .2s;box-shadow:0 0 40px #000b}
+  #right{right:0;left:auto;transform:translateX(105%)}
+  #left.open,#right.open{transform:none}
+  .drawer-btn{display:inline-block}
+  #viewport{padding:12px}
+  #tb{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+  #tb .grp{flex:none}
+}
+</style>
+</head>
+<body>
+<header id="tb">
+  <span class="brand">BTS Editor</span>
+  <div class="grp">
+    <button class="b drawer-btn" id="dl">☰ Panel</button>
+    <button class="b" id="bOpen" title="Abrir JSON o cargar desde GitHub">Abrir</button>
+    <button class="b" id="bNew">Nuevo</button>
+    <button class="b" id="bUndo" title="Deshacer (Ctrl+Z)">↶</button>
+    <button class="b" id="bRedo" title="Rehacer (Ctrl+Y)">↷</button>
+  </div>
+  <div class="grp">
+    <button class="b" id="aText" title="Texto a imagen con tus fuentes">Texto→imagen</button>
+    <button class="b" id="aImg">Imagen</button>
+    <button class="b" id="aSlot">Casilla de cromo</button>
+    <button class="b" id="aPuz">Foto en piezas</button>
+    <button class="b" id="aAud">Audio</button>
+    <button class="b" id="aDeco">Adornos</button>
+  </div>
+  <div class="grp">
+    <button class="b pri" id="bExport">Guardar / Publicar</button>
+    <span id="dirty"></span>
+  </div>
+  <div class="grp"><button class="b" id="bVal">Revisar <span class="pill" id="vcount">0</span></button><button class="b drawer-btn" id="dr">Propiedades ☰</button></div>
+</header>
+<div id="app">
+  <aside id="left">
+    <div class="tabs" role="tablist" id="ltabs">
+      <button class="b sm drawer-btn" id="cl" aria-label="Cerrar panel" style="flex:0 0 100%">✕ Cerrar panel</button>
+      <button class="tab" role="tab" data-t="pages">Páginas</button>
+      <button class="tab" role="tab" data-t="layers">Capas</button>
+      <button class="tab" role="tab" data-t="stickers">Cromos</button>
+      <button class="tab" role="tab" data-t="assets">Recursos</button>
+      <button class="tab" role="tab" data-t="album">Álbum</button>
+      <button class="tab" role="tab" data-t="more">Más</button>
+    </div>
+    <div class="pane" id="lpane"></div>
+  </aside>
+  <main id="center">
+    <div id="ctl">
+      <span>Zoom</span><input type="range" id="zoom" min="0.4" max="2.5" step="0.05" value="1" style="width:110px"><span id="zl">100%</span>
+      <button class="b sm" id="zfit">Ajustar</button>
+      <label><input type="checkbox" id="snap" checked> Imán</label>
+      <label><input type="checkbox" id="grid"> Cuadrícula</label>
+      <label>Vecina <select id="ghost"><option value="none">ninguna</option><option value="prev">anterior (izq.)</option><option value="next">siguiente (der.)</option></select></label>
+      <span class="grow"></span><span id="pginfo"></span>
+    </div>
+    <div id="viewport"><div id="spread"></div></div>
+    <div id="status"></div>
+  </main>
+  <aside id="right"><div class="tabs"><b style="padding:6px 8px;flex:1">Propiedades</b><button class="b sm drawer-btn" id="cr" aria-label="Cerrar propiedades">✕ Cerrar</button></div><div class="pane" id="rpane"></div></aside>
+</div>
+<div id="scrim" hidden></div>
+<input type="file" id="fileAny" hidden>
+<script>
+'use strict';
+/* =====================  UTILIDADES  ===================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else if (k === 'html') el.innerHTML = v;
+    else if (k === 'value') el.value = v;
+    else if (k === 'checked') el.checked = !!v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(kid));
+  return el;
+}
+const uid = () => Math.random().toString(36).slice(2, 9);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const num = (v, d = 0) => { const n = parseFloat(v); return Number.isFinite(n) ? n : d; };
+const round = (v, p = 2) => Math.round(v * 10 ** p) / 10 ** p;
+const slug = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'archivo';
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const enc = new TextEncoder();
+let toastT;
+function toast(msg, ms = 2600) {
+  let t = $('#toast'); if (!t) { t = h('div', { id: 'toast', role: 'status' }); document.body.append(t); }
+  t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => (t.hidden = true), ms);
+}
+function modal(title, body, { wide = false, foot = [] } = {}) {
+  const back = h('div', { class: 'mb' });
+  const box = h('div', { class: 'md' + (wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
+  const close = () => { back.remove(); document.removeEventListener('keydown', esc); };
+  const esc = (e) => { if (e.key === 'Escape') close(); };
+  box.append(h('h2', {}, title), body, h('div', { class: 'foot' }, foot.map((f) => h('button', { class: 'b ' + (f.cls || ''), onclick: async () => { const r = f.fn ? await f.fn(close) : null; if (f.close !== false && r !== false) close(); } }, f.label))));
+  back.append(box); back.addEventListener('pointerdown', (e) => { if (e.target === back && !wide) { /* no cerrar por accidente */ } });
+  document.addEventListener('keydown', esc); document.body.append(back);
+  return close;
+}
+const askText = (title, label, val = '') => new Promise((res) => {
+  const i = h('input', { type: 'text', value: val });
+  modal(title, h('label', { class: 'f' }, label, i), { foot: [{ label: 'Cancelar', fn: () => res(null) }, { label: 'Aceptar', cls: 'pri', fn: () => res(i.value.trim()) }] });
+  setTimeout(() => i.focus(), 30);
+});
+const confirmBox = (text, ok = 'Aceptar') => new Promise((res) => modal('Confirmar', h('p', {}, text), { foot: [{ label: 'Cancelar', fn: () => res(false) }, { label: ok, cls: 'pri', fn: () => res(true) }] }));
+function download(name, blob) { const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800); }
+function loadImageEl(url) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('No se pudo leer la imagen')); i.src = url; }); }
+const blobToB64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(blob); });
+
+/* =====================  ESTADO  ===================== */
+const FOLDERS = ['decoraciones', 'cromos', 'fondos', 'fotos', 'integrantes', 'portadas', 'albumes', 'tours', 'personajes', 'sobres', 'especiales', 'audio'];
+const RARITIES = ['normal', 'especial', 'raro', 'epico', 'legendario'];
+const FINISHES = ['', 'holografico', 'metalizado', 'brillante', 'limitada', 'animado', 'aniversario', 'concierto', 'integrante'];
+const SYS_FONTS = ['Georgia', 'Times New Roman', 'Arial', 'Verdana', 'Trebuchet MS', 'Courier New', 'serif', 'sans-serif', 'cursive'];
+
+const S = {
+  album: null, cromos: null, extras: { sobres: null, tienda: null, recompensas: null },
+  assets: new Map(),            // ruta -> {blob, url, mime}
+  fonts: [],                    // {id,name,family,blob}
+  pageId: null, sel: [], zoom: 1, snap: true, grid: false, ghost: 'none',
+  tab: 'pages', undo: [], redo: [], dirty: false,
+  base: { revision: {} },
+  cfg: { baseUrl: '', owner: '', repo: '', branch: 'main', prefix: '', token: '', remember: false },
+  lock: new Map(),              // uid -> mantener proporción
+  clip: [],
+};
+const cfgLoad = () => { try { Object.assign(S.cfg, JSON.parse(localStorage.getItem('btsEditorCfg') || '{}')); } catch {} };
+const cfgSave = () => { const c = { ...S.cfg }; if (!c.remember) c.token = ''; localStorage.setItem('btsEditorCfg', JSON.stringify(c)); };
+
+function templateProject() {
+  return {
+    album: {
+      schemaVersion: 1, revision: '1',
+      album: { title: 'BTS Purple Universe', subtitle: '', collectionName: 'Colección Borahae', edition: 'Edición n.º 001', pageAspect: 0.75, slotMark: '', coverImage: '', welcomeMessage: '', completionMessage: '', homeUrl: '', minigamesUrl: '', musicUrl: '' },
+      sections: [{ sectionId: 'integrantes', title: 'Los siete integrantes', subtitle: '' }],
+      members: [],
+      pages: [{ pageId: 'pagina-1', sectionId: 'integrantes', title: 'Página 1', background: { type: 'color', color: '#f3ecff' }, layers: [] }],
+    },
+    cromos: { schemaVersion: 1, revision: '1', stickers: [], puzzles: [] },
+  };
+}
+function adopt(album, cromos, extras) {
+  S.album = album; S.cromos = cromos; if (extras) Object.assign(S.extras, extras);
+  S.album.album = S.album.album || {}; S.album.sections = S.album.sections || []; S.album.members = S.album.members || []; S.album.pages = S.album.pages || [];
+  S.cromos.stickers = S.cromos.stickers || []; S.cromos.puzzles = S.cromos.puzzles || [];
+  S.album.pages.forEach((p) => { p.layers = p.layers || []; p.background = p.background || { type: 'color', color: '#ffffff' }; p.layers.forEach((l) => { if (!l._uid) l._uid = uid(); }); });
+  if (!S.album.album.pageAspect) S.album.album.pageAspect = 0.75;
+  S.pageId = S.album.pages[0]?.pageId || null; S.sel = [];
+  S.base.revision = { album: album.revision, cromos: cromos.revision };
+}
+const curPage = () => S.album.pages.find((p) => p.pageId === S.pageId) || null;
+const aspect = () => num(S.album.album.pageAspect, 0.75) || 0.75;
+const stickerById = (id) => S.cromos.stickers.find((s) => s.stickerId === id);
+const puzzleById = (id) => S.cromos.puzzles.find((p) => p.puzzleId === id);
+const layerByUid = (u, p = curPage()) => p?.layers.find((l) => l._uid === u);
+const selLayers = () => S.sel.map((u) => layerByUid(u)).filter(Boolean);
+
+function closeDrawers() { $('#left').classList.remove('open'); $('#right').classList.remove('open'); $('#scrim').hidden = true; }
+function toggleDrawer(sel, forceOpen) { const el = $(sel); const open = forceOpen || !el.classList.contains('open'); closeDrawers(); if (open) { el.classList.add('open'); $('#scrim').hidden = false; } }
+
+/* =====================  DESHACER  ===================== */
+let lastSnap = null;
+const snapNow = () => JSON.stringify({ album: S.album, cromos: S.cromos, extras: S.extras });
+function resetHistory() { S.undo = []; S.redo = []; lastSnap = snapNow(); }
+function commit() {
+  const cur = snapNow(); if (cur === lastSnap) return;
+  S.undo.push(lastSnap); if (S.undo.length > 80) S.undo.shift(); S.redo = []; lastSnap = cur; markDirty(); refreshAll(true);
+}
+function applySnap(str) { const o = JSON.parse(str); S.album = o.album; S.cromos = o.cromos; S.extras = o.extras; if (!curPage()) S.pageId = S.album.pages[0]?.pageId || null; S.sel = S.sel.filter((u) => layerByUid(u)); lastSnap = str; markDirty(); refreshAll(); }
+function undo() { if (!S.undo.length) return; S.redo.push(lastSnap); applySnap(S.undo.pop()); }
+function redo() { if (!S.redo.length) return; S.undo.push(lastSnap); applySnap(S.redo.pop()); }
+let dc; const debCommit = () => { clearTimeout(dc); dc = setTimeout(commit, 450); };
+
+/* =====================  IndexedDB (borrador, fuentes)  ===================== */
+const idb = {
+  db: null,
+  open() { return this.db ? Promise.resolve(this.db) : new Promise((res, rej) => { const r = indexedDB.open('bts-editor', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { this.db = r.result; res(r.result); }; r.onerror = () => rej(r.error); }); },
+  async get(k) { const db = await this.open(); return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
+  async set(k, v) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); },
+  async del(k) { const db = await this.open(); return new Promise((res) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = res; }); },
+};
+let saveT;
+function markDirty() { S.dirty = true; $('#dirty').textContent = '● cambios sin publicar'; clearTimeout(saveT); saveT = setTimeout(saveDraft, 900); }
+async function saveDraft() {
+  try {
+    await idb.set('draft', { album: S.album, cromos: S.cromos, extras: S.extras, base: S.base, pageId: S.pageId, assets: [...S.assets].map(([p, a]) => [p, { blob: a.blob, mime: a.mime }]), at: Date.now() });
+  } catch (e) { console.warn('No se pudo guardar el borrador', e); }
+}
+async function loadDraft() {
+  const d = await idb.get('draft'); if (!d) return false;
+  adopt(d.album, d.cromos, d.extras); S.base = d.base || S.base; if (d.pageId && curPage()) S.pageId = d.pageId;
+  S.assets.clear(); for (const [p, a] of d.assets || []) S.assets.set(p, { blob: a.blob, mime: a.mime, url: URL.createObjectURL(a.blob) });
+  return true;
+}
+async function loadFonts() {
+  const list = (await idb.get('fonts')) || [];
+  for (const f of list) { try { await registerFont(f); S.fonts.push(f); } catch {} }
+}
+async function registerFont(f) { const face = new FontFace(f.family, await f.blob.arrayBuffer()); await face.load(); document.fonts.add(face); }
+const saveFonts = () => idb.set('fonts', S.fonts.map(({ id, name, family, blob }) => ({ id, name, family, blob })));
+
+/* =====================  RECURSOS (assets)  ===================== */
+function assetUrl(path) {
+  if (!path) return null;
+  if (S.assets.has(path)) return S.assets.get(path).url;
+  if (/^(https?:|data:|blob:)/.test(path)) return path;
+  const b = S.cfg.baseUrl.replace(/\/+$/, '');
+  return b ? b + '/' + path.replace(/^\/+/, '') : null;
+}
+function uniquePath(folder, name) {
+  const dot = name.lastIndexOf('.'); const base = slug(dot > 0 ? name.slice(0, dot) : name); const ext = dot > 0 ? name.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '') : 'bin';
+  let p = `assets/${folder}/${base}.${ext}`, n = 2;
+  while (S.assets.has(p) || pathUsed(p)) p = `assets/${folder}/${base}-${n++}.${ext}`;
+  return p;
+}
+function pathUsed(p) { return collectPaths().has(p); }
+function collectPaths() {
+  const set = new Set();
+  const walk = (o) => { if (typeof o === 'string') { if (/^assets\//.test(o)) set.add(o); } else if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') for (const k in o) { if (k !== '_uid') walk(o[k]); } };
+  walk(S.album); walk(S.cromos); walk(S.extras);
+  return set;
+}
+async function optimizeImage(file, maxDim = 1600) {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size < 400 * 1024) return { blob: file, ext: null };
+  try {
+    const url = URL.createObjectURL(file); const img = await loadImageEl(url); URL.revokeObjectURL(url);
+    if (img.width <= maxDim && img.height <= maxDim && file.size < 1.5 * 1024 * 1024) return { blob: file, ext: null };
+    const k = Math.min(1, maxDim / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/webp', 0.9)); if (blob && blob.size < file.size) return { blob, ext: 'webp' };
+  } catch {}
+  return { blob: file, ext: null };
+}
+async function stageFile(file, folder, opts = {}) {
+  let blob = file, name = file.name;
+  if (file.type.startsWith('image/') && opts.optimize !== false) { const o = await optimizeImage(file); blob = o.blob; if (o.ext) name = name.replace(/\.[^.]+$/, '') + '.' + o.ext; }
+  const path = uniquePath(folder, name);
+  S.assets.set(path, { blob, mime: blob.type || file.type, url: URL.createObjectURL(blob) });
+  markDirty(); return path;
+}
+function stageBlob(path, blob) { const old = S.assets.get(path); if (old) URL.revokeObjectURL(old.url); S.assets.set(path, { blob, mime: blob.type, url: URL.createObjectURL(blob) }); markDirty(); }
+const pickFiles = (accept, multiple = false) => new Promise((res) => { const i = $('#fileAny'); i.value = ''; i.accept = accept; i.multiple = multiple; i.onchange = () => res([...i.files]); i.click(); });
+
+/* =====================  ZIP mínimo (sin compresión)  ===================== */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (u8) => { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function makeZip(files) {
+  const parts = [], central = []; let off = 0; const d = new Date();
+  const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  for (const f of files) {
+    const name = enc.encode(f.path), data = f.data, crc = crc32(data);
+    const lh = new DataView(new ArrayBuffer(30)); lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true); lh.setUint16(10, time, true); lh.setUint16(12, date, true); lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh, name, data);
+    const ch = new DataView(new ArrayBuffer(46)); ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true); ch.setUint16(12, time, true); ch.setUint16(14, date, true); ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
+    central.push(ch, name); off += 30 + name.length + data.length;
+  }
+  const csize = central.reduce((a, p) => a + (p.byteLength ?? p.length), 0);
+  const end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, csize, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, end], { type: 'application/zip' });
+}
+
+/* =====================  EXPORTAR / GITHUB  ===================== */
+function bumpRev(r) { return /^\d+$/.test(String(r || '')) ? String(parseInt(r, 10) + 1) : new Date().toISOString(); }
+function cleanClone(o) { return JSON.parse(JSON.stringify(o, (k, v) => (k === '_uid' ? undefined : v))); }
+function buildOutputs({ bump = true } = {}) {
+  const album = cleanClone(S.album), cromos = cleanClone(S.cromos);
+  album.schemaVersion = album.schemaVersion || 1; cromos.schemaVersion = cromos.schemaVersion || 1;
+  if (bump) { album.revision = bumpRev(album.revision); cromos.revision = bumpRev(cromos.revision); }
+  const files = [{ path: 'data/album.json', text: JSON.stringify(album, null, 2) }, { path: 'data/cromos.json', text: JSON.stringify(cromos, null, 2) }];
+  for (const k of ['sobres', 'tienda', 'recompensas']) if (S.extras[k]) files.push({ path: `data/${k}.json`, text: JSON.stringify(S.extras[k], null, 2) });
+  const used = collectPaths(); const assets = [];
+  for (const [path, a] of S.assets) if (used.has(path)) assets.push({ path, blob: a.blob });
+  return { album, cromos, files, assets };
+}
+async function exportZip() {
+  const out = buildOutputs(); const list = [];
+  for (const f of out.files) list.push({ path: f.path, data: enc.encode(f.text) });
+  for (const a of out.assets) list.push({ path: a.path, data: new Uint8Array(await a.blob.arrayBuffer()) });
+  download(`album-cambios-${new Date().toISOString().slice(0, 10)}.zip`, makeZip(list));
+  commitRevisionFrom(out); toast(`ZIP listo: ${out.files.length} JSON + ${out.assets.length} archivos`);
+}
+function exportJsonOnly() {
+  const out = buildOutputs();
+  for (const f of out.files) download(f.path.split('/')[1], new Blob([f.text], { type: 'application/json' }));
+  commitRevisionFrom(out);
+}
+function commitRevisionFrom(out) { S.album.revision = out.album.revision; S.cromos.revision = out.cromos.revision; S.dirty = false; $('#dirty').textContent = ''; lastSnap = snapNow(); saveDraft(); }
+
+const GH = {
+  headers() { return { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + S.cfg.token, 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' }; },
+  api(path) { return `https://api.github.com/repos/${S.cfg.owner}/${S.cfg.repo}/${path}`; },
+  prefix() { const p = S.cfg.prefix.replace(/^\/+|\/+$/g, ''); return p ? p + '/' : ''; },
+  async req(method, path, body) {
+    const r = await fetch(this.api(path), { method, headers: this.headers(), body: body ? JSON.stringify(body) : undefined });
+    if (!r.ok) { let m = ''; try { m = (await r.json()).message; } catch {} throw new Error(`GitHub ${r.status}: ${m || r.statusText}`); }
+    return r.json();
+  },
+  ready() { return S.cfg.owner && S.cfg.repo && S.cfg.token; },
+  async readFile(path) {
+    const r = await fetch(this.api(`contents/${this.prefix()}${path}?ref=${encodeURIComponent(S.cfg.branch)}`), { headers: { ...this.headers(), Accept: 'application/vnd.github.raw+json' } });
+    if (r.status === 404) return null; if (!r.ok) throw new Error(`GitHub ${r.status} al leer ${path}`);
+    return r.text();
+  },
+  async publish(files, message, progress) {
+    const ref = await this.req('GET', `git/ref/heads/${encodeURIComponent(S.cfg.branch)}`);
+    const parent = ref.object.sha; const pc = await this.req('GET', `git/commits/${parent}`);
+    const tree = []; let i = 0;
+    for (const f of files) {
+      progress && progress(`Subiendo ${++i}/${files.length}: ${f.path}`);
+      const content = f.text != null ? btoa(unescape(encodeURIComponent(f.text))) : await blobToB64(f.blob);
+      const b = await this.req('POST', 'git/blobs', { content, encoding: 'base64' });
+      tree.push({ path: this.prefix() + f.path, mode: '100644', type: 'blob', sha: b.sha });
+    }
+    progress && progress('Creando commit…');
+    const t = await this.req('POST', 'git/trees', { base_tree: pc.tree.sha, tree });
+    const c = await this.req('POST', 'git/commits', { message, tree: t.sha, parents: [parent] });
+    await this.req('PATCH', `git/refs/heads/${encodeURIComponent(S.cfg.branch)}`, { sha: c.sha });
+    return c.sha;
+  },
+};
+
+/* =====================  LIENZO: DIBUJO  ===================== */
+const DECOS = {
+  estrella: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke" fill="#ffd36e" d="M50 8l12.5 27.5L92 39l-22 20 6.5 30L50 74.5 23.5 89 30 59 8 39l29.5-3.5z"/></svg>',
+  corazon: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke" fill="#b57bff" d="M50 86C14 60 8 40 18 26c9-12 26-10 32 4 6-14 23-16 32-4 10 14 4 34-32 60z"/></svg>',
+  luna: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke" fill="#ffe28a" d="M64 10a40 40 0 1 0 26 66A34 34 0 0 1 64 10z"/></svg>',
+  flor: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g stroke="#fff" stroke-width="5" paint-order="stroke" fill="#f6b7de"><circle cx="50" cy="20" r="17"/><circle cx="80" cy="42" r="17"/><circle cx="69" cy="78" r="17"/><circle cx="31" cy="78" r="17"/><circle cx="20" cy="42" r="17"/></g><circle cx="50" cy="52" r="21" fill="#ffe28a" stroke="#fff" stroke-width="4"/><circle cx="43" cy="48" r="2.6" fill="#4a2a7a"/><circle cx="57" cy="48" r="2.6" fill="#4a2a7a"/><path d="M42 57q8 8 16 0" stroke="#4a2a7a" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>',
+  destello: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke" fill="#d9c2ff" d="M50 4c3 26 8 38 46 46-38 8-43 20-46 46-3-26-8-38-46-46 38-8 43-20 46-46z"/></svg>',
+  nota: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path stroke="#fff" stroke-width="5" stroke-linejoin="round" paint-order="stroke" fill="#9a63f0" d="M38 12l46-8v62a16 13 0 1 1-8-11V30l-30 6v44a16 13 0 1 1-8-11z"/></svg>',
+  cinta: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60"><defs><pattern id="p" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="14" fill="#ffffff88"/></pattern></defs><path d="M4 4h192l-6 8 6 8-6 8 6 8-6 8 6 8H4l6-8-6-8 6-8-6-8 6-8z" fill="#f6b7de"/><path d="M4 4h192l-6 8 6 8-6 8 6 8-6 8 6 8H4l6-8-6-8 6-8-6-8 6-8z" fill="url(#p)"/></svg>',
+  marco: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="3" y="3" width="94" height="94" rx="8" fill="none" stroke="#e8c26a" stroke-width="3"/><rect x="8" y="8" width="84" height="84" rx="5" fill="none" stroke="#e8c26a" stroke-width="1" stroke-dasharray="3 3"/></svg>',
+};
+const MAX_Z = () => Math.max(0, ...(curPage()?.layers || []).map((l) => num(l.z, 0)));
+
+function pageBgStyle(page, el) {
+  const b = page.background || {}; el.style.background = b.color || '#ffffff';
+  if (b.type === 'image' && b.src) { const u = assetUrl(b.src); if (u) { el.style.backgroundImage = `url("${u}")`; el.style.backgroundSize = 'cover'; el.style.backgroundPosition = 'center'; } }
+}
+function radiusCss(l) { if (l.shape === 'circle') return '50%'; const r = num(l.radius, 0); return r > 0 ? r + '%' : '0'; }
+
+function applyLayerStyle(el, l) {
+  el.style.left = num(l.x) + '%'; el.style.top = num(l.y) + '%'; el.style.width = num(l.w, 10) + '%';
+  el.style.height = l.type === 'text' ? 'auto' : num(l.h, 10) + '%';
+  el.style.opacity = l.opacity == null ? 1 : l.opacity; el.style.zIndex = num(l.z, 0);
+  el.style.transform = `rotate(${num(l.r)}deg)`;
+  if (l.type === 'text') { el.style.fontSize = num(l.size, 5) + 'cqw'; el.style.color = l.color || '#2a1650'; el.style.textAlign = l.align || 'left'; el.style.fontFamily = l.font || 'Georgia'; }
+}
+function buildLayerEl(l, page) {
+  const el = h('div', { class: 'ly ly-' + l.type, 'data-uid': l._uid });
+  fillLayer(el, l); applyLayerStyle(el, l); return el;
+}
+function fillLayer(el, l) {
+  el.replaceChildren();
+  if (l.type === 'image') {
+    const u = assetUrl(l.src);
+    if (u) { const im = h('img', { class: 'im', src: u, draggable: 'false', alt: '' }); if (l.flipX) im.style.transform = 'scaleX(-1)'; el.append(im); }
+    else el.append(h('div', { class: 'miss' }, l.src ? 'Sin vista previa\n' + l.src.split('/').pop() : 'Imagen sin elegir'));
+  } else if (l.type === 'slot') {
+    const st = stickerById(l.sticker); const sl = h('div', { class: 'sl' });
+    sl.style.borderRadius = radiusCss(l);
+    const u = st && assetUrl(st.image);
+    if (u) sl.append(h('img', { src: u, draggable: 'false', alt: '' }));
+    sl.append(h('span', { class: 'sn' }, st ? String(st.number ?? '').padStart(3, '0') : '?'), h('span', { class: 'sm' }, st ? st.name : (l.sticker ? l.sticker + ' (no existe)' : 'Sin cromo')));
+    if (l.emptySrc && assetUrl(l.emptySrc)) sl.style.background = `url("${assetUrl(l.emptySrc)}") center/cover`;
+    el.append(sl, h('span', { class: 'tag' }, 'casilla'));
+  } else if (l.type === 'puzzle') {
+    const pz = puzzleById(l.puzzleId); const d = h('div', { class: 'pz' }); const u = pz && assetUrl(pz.image); if (u) d.style.backgroundImage = `url("${u}")`;
+    const g = h('div', { class: 'gr' }); if (pz) { const cols = pz.orientation === 'vertical' ? 2 : pz.pieces === 6 ? 3 : 2, rows = pz.pieces / cols; g.style.backgroundImage = `linear-gradient(90deg,transparent calc(100% - 1px),#fff 0),linear-gradient(transparent calc(100% - 1px),#fff 0)`; g.style.backgroundSize = `calc(100%/${cols}) 100%,100% calc(100%/${rows})`; }
+    el.append(d, g);
+  } else if (l.type === 'text') { el.textContent = l.text || ''; }
+  else if (l.type === 'audio') {
+    const au = h('div', { class: 'au' }); au.style.borderRadius = l.shape === 'rect' ? num(l.radius, 0) + '%' : '50%';
+    const u = assetUrl(l.icon); au.append(u ? h('img', { src: u, draggable: 'false', alt: '' }) : '▶'); el.append(au);
+    if (l.label) el.append(h('span', { class: 'lb' }, l.label));
+  }
+}
+function buildPageEl(page, interactive) {
+  const pg = h('div', { class: 'pg', style: { aspectRatio: String(aspect()) } }); pageBgStyle(page, pg);
+  [...page.layers].sort((a, b) => num(a.z) - num(b.z)).forEach((l) => pg.append(buildLayerEl(l, page)));
+  if (interactive && S.grid) pg.append(h('div', { class: 'gridl' }));
+  return pg;
+}
+let stage = { W: 0, H: 0 };
+function renderStage() {
+  const spread = $('#spread'); spread.replaceChildren();
+  const page = curPage(); if (!page) { spread.append(h('div', { class: 'muted' }, 'No hay páginas. Crea una en la pestaña Páginas.')); return; }
+  const idx = S.album.pages.indexOf(page); const ghostPage = S.ghost === 'prev' ? S.album.pages[idx - 1] : S.ghost === 'next' ? S.album.pages[idx + 1] : null;
+  const vp = $('#viewport'); const cnt = ghostPage ? 2 : 1;
+  const availW = vp.clientWidth - 52, availH = vp.clientHeight - 52;
+  const w = Math.max(160, Math.min(availW / cnt, availH * aspect()) * S.zoom);
+  const mk = (p, interactive, cls) => { const wrap = h('div', { class: 'pgw ' + cls, style: { width: w + 'px' } }); wrap.append(buildPageEl(p, interactive)); return wrap; };
+  const main = mk(page, true, ''); main.id = 'main';
+  if (ghostPage && S.ghost === 'prev') spread.append(mk(ghostPage, false, 'ghost gl'));
+  spread.append(main);
+  if (ghostPage && S.ghost === 'next') spread.append(mk(ghostPage, false, 'ghost gr'));
+  main.append(h('div', { class: 'ov', id: 'ov' }));
+  stage = { W: w, H: w / aspect() };
+  $('#zl').textContent = Math.round(S.zoom * 100) + '%';
+  $('#pginfo').textContent = `${page.title || page.pageId} · ${S.album.pages.indexOf(page) + 1}/${S.album.pages.length}`;
+  drawOverlay();
+}
+const layerEl = (u) => $(`#main .ly[data-uid="${u}"]`);
+function refreshLayerEl(l) { const el = layerEl(l._uid); if (!el) return; fillLayer(el, l); applyLayerStyle(el, l); drawOverlay(); }
+const HANDLES = { nw: [0, 0], n: [.5, 0], ne: [1, 0], e: [1, .5], se: [1, 1], s: [.5, 1], sw: [0, 1], w: [0, .5] };
+function drawOverlay(guides) {
+  const ov = $('#ov'); if (!ov) return; ov.replaceChildren();
+  const W = stage.W, H = stage.H; const ls = selLayers();
+  for (const l of ls) {
+    const el = layerEl(l._uid); if (!el) continue;
+    const bw = num(l.w) / 100 * W, bh = l.type === 'text' ? el.offsetHeight : num(l.h) / 100 * H;
+    const cx = num(l.x) / 100 * W + bw / 2, cy = num(l.y) / 100 * H + bh / 2;
+    const box = h('div', { class: 'sb' + (ls.length > 1 ? ' multi' : ''), style: { left: cx - bw / 2 + 'px', top: cy - bh / 2 + 'px', width: bw + 'px', height: bh + 'px', transform: `rotate(${num(l.r)}deg)` } });
+    if (ls.length === 1) {
+      for (const [n, [fx, fy]] of Object.entries(HANDLES)) {
+        if (l.type === 'text' && (fy !== .5)) continue;
+        box.append(h('div', { class: 'hd', 'data-h': n, style: { left: fx * 100 + '%', top: fy * 100 + '%' } }));
+      }
+      box.append(h('div', { class: 'hd rot', 'data-h': 'rot', style: { left: '50%', top: '-26px' } }));
+    }
+    ov.append(box);
+  }
+  for (const g of guides || []) ov.append(h('div', { class: g.v != null ? 'gv' : 'gh', style: g.v != null ? { left: g.v / 100 * W + 'px' } : { top: g.h / 100 * H + 'px' } }));
+}
+
+/* =====================  LIENZO: INTERACCIÓN  ===================== */
+let drag = null;
+const lockOf = (l) => (S.lock.has(l._uid) ? S.lock.get(l._uid) : l.type !== 'slot');
+const mainRect = () => { const r = $('#main .pg').getBoundingClientRect(); return { left: r.left, top: r.top, W: r.width, H: r.height }; };
+function selectOnly(u) { S.sel = u ? [u] : []; drawOverlay(); renderInspector(); renderLeft(); }
+function onPointerDown(e) {
+  const main = $('#main'); if (!main || !main.contains(e.target)) return;
+  const hd = e.target.closest('.hd');
+  if (hd) { startHandle(e, hd); return; }
+  const ly = e.target.closest('.ly');
+  if (!ly) { if (!e.shiftKey && S.sel.length) selectOnly(null); return; }
+  const u = ly.dataset.uid;
+  if (e.shiftKey) { S.sel = S.sel.includes(u) ? S.sel.filter((x) => x !== u) : [...S.sel, u]; drawOverlay(); renderInspector(); renderLeft(); }
+  else if (!S.sel.includes(u)) selectOnly(u);
+  const r = mainRect();
+  drag = { kind: 'move', sx: e.clientX, sy: e.clientY, r, orig: selLayers().map((l) => ({ l, x: num(l.x), y: num(l.y) })), moved: false };
+  e.preventDefault();
+}
+function startHandle(e, hd) {
+  const l = selLayers()[0]; if (!l) return; const el = layerEl(l._uid); const r = mainRect();
+  const bw = num(l.w) / 100 * r.W, bh = l.type === 'text' ? el.offsetHeight : num(l.h) / 100 * r.H;
+  drag = { kind: hd.dataset.h === 'rot' ? 'rot' : 'res', hn: hd.dataset.h, l, r, bw, bh, cx: num(l.x) / 100 * r.W + bw / 2, cy: num(l.y) / 100 * r.H + bh / 2, th: num(l.r) * Math.PI / 180, ratio: bw / bh, moved: false };
+  e.preventDefault(); e.stopPropagation();
+}
+function onPointerMove(e) {
+  if (!drag) return; drag.moved = true;
+  const { r } = drag;
+  if (drag.kind === 'move') {
+    let dx = (e.clientX - drag.sx) / r.W * 100, dy = (e.clientY - drag.sy) / r.H * 100; const guides = [];
+    if (S.snap && !e.altKey) {
+      const p = drag.orig[0]; const l = p.l; const w = num(l.w), hh = l.type === 'text' ? (layerEl(l._uid)?.offsetHeight || 0) / r.H * 100 : num(l.h); const T = 1.1;
+      const nx = p.x + dx, ny = p.y + dy;
+      for (const [val, off] of [[nx, 0], [nx + w / 2, w / 2], [nx + w, w]]) for (const g of [0, 50, 100]) if (Math.abs(val - g) < T) { dx = g - off - p.x; guides.push({ v: g }); }
+      for (const [val, off] of [[ny, 0], [ny + hh / 2, hh / 2], [ny + hh, hh]]) for (const g of [0, 50, 100]) if (Math.abs(val - g) < T) { dy = g - off - p.y; guides.push({ h: g }); }
+    }
+    for (const o of drag.orig) { o.l.x = round(o.x + dx); o.l.y = round(o.y + dy); const el = layerEl(o.l._uid); if (el) applyLayerStyle(el, o.l); }
+    drawOverlay(guides); syncInspector();
+  } else if (drag.kind === 'rot') {
+    const px = e.clientX - r.left, py = e.clientY - r.top; let a = Math.atan2(py - drag.cy, px - drag.cx) * 180 / Math.PI + 90;
+    if (e.shiftKey) a = Math.round(a / 15) * 15; else a = Math.round(a * 2) / 2; if (a > 180) a -= 360; if (a <= -180) a += 360;
+    drag.l.r = a; const el = layerEl(drag.l._uid); if (el) applyLayerStyle(el, drag.l); drawOverlay(); syncInspector();
+  } else if (drag.kind === 'res') {
+    const l = drag.l, { bw, bh, cx, cy, th } = drag; const [sx, sy] = { nw: [-1, -1], n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0] }[drag.hn];
+    const cos = Math.cos(th), sin = Math.sin(th); const R = (x, y) => [x * cos - y * sin, x * sin + y * cos];
+    const [ax, ay] = R(-sx * bw / 2, -sy * bh / 2); const anchor = [cx + ax, cy + ay];
+    const px = e.clientX - r.left - anchor[0], py = e.clientY - r.top - anchor[1];
+    const lx = px * cos + py * sin, ly = -px * sin + py * cos;
+    let nw = sx !== 0 ? Math.max(12, sx * lx) : bw, nh = sy !== 0 ? Math.max(12, sy * ly) : bh;
+    const lock = (lockOf(l) !== e.shiftKey) && l.type !== 'text';
+    if (lock) { if (sx !== 0 && sy !== 0) { const k = Math.max(nw / bw, nh / bh); nw = bw * k; nh = bh * k; } else if (sx !== 0) nh = nw / drag.ratio; else nw = nh * drag.ratio; }
+    const [ox, oy] = R(sx !== 0 ? sx * nw / 2 : 0, sy !== 0 ? sy * nh / 2 : 0); const ncx = anchor[0] + ox, ncy = anchor[1] + oy;
+    l.x = round((ncx - nw / 2) / r.W * 100); l.w = round(nw / r.W * 100);
+    if (l.type !== 'text') { l.y = round((ncy - nh / 2) / r.H * 100); l.h = round(nh / r.H * 100); } else l.y = round((ncy - nh / 2) / r.H * 100);
+    const el = layerEl(l._uid); if (el) applyLayerStyle(el, l); drawOverlay(); syncInspector();
+  }
+}
+function onPointerUp() { if (!drag) return; const m = drag.moved; drag = null; drawOverlay(); if (m) commit(); }
+document.addEventListener('pointerdown', onPointerDown, true);
+window.addEventListener('pointermove', onPointerMove);
+window.addEventListener('pointerup', onPointerUp);
+window.addEventListener('pointercancel', onPointerUp);
+$('#viewport').addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); setZoom(S.zoom * (e.deltaY < 0 ? 1.08 : 0.93)); } }, { passive: false });
+function setZoom(z) { S.zoom = clamp(z, 0.4, 2.5); $('#zoom').value = S.zoom; renderStage(); }
+
+/* =====================  OPERACIONES DE CAPAS  ===================== */
+function addLayer(l, { select = true } = {}) {
+  const page = curPage(); if (!page) { toast('Primero crea una página'); return null; }
+  l._uid = uid(); l.z = MAX_Z() + 1; l.opacity = l.opacity ?? 1; l.r = l.r ?? 0; page.layers.push(l);
+  if (select) S.sel = [l._uid]; closeDrawers(); commit(); return l;
+}
+function deleteSel() { const p = curPage(); if (!p || !S.sel.length) return; p.layers = p.layers.filter((l) => !S.sel.includes(l._uid)); S.sel = []; commit(); }
+function duplicateSel() {
+  const p = curPage(); const ls = selLayers(); if (!ls.length) return; const out = [];
+  for (const l of ls) { const c = clone(l); c._uid = uid(); c.x = round(num(c.x) + 2); c.y = round(num(c.y) + 2); c.z = MAX_Z() + 1 + out.length; if (c.type === 'slot') c.sticker = ''; p.layers.push(c); out.push(c._uid); }
+  S.sel = out; commit(); if (ls.some((l) => l.type === 'slot')) toast('Las casillas duplicadas quedaron sin cromo: elige uno para cada una');
+}
+function copySel() { S.clip = selLayers().map((l) => { const c = clone(l); delete c._uid; return c; }); if (S.clip.length) toast(`Copiado: ${S.clip.length} capa(s)`); }
+function pasteClip() { const p = curPage(); if (!p || !S.clip.length) return; const out = []; for (const c0 of S.clip) { const c = clone(c0); c._uid = uid(); c.x = round(num(c.x) + 2); c.y = round(num(c.y) + 2); c.z = MAX_Z() + 1 + out.length; if (c.type === 'slot') c.sticker = ''; p.layers.push(c); out.push(c._uid); } S.sel = out; commit(); }
+function reorderZ(dir) {
+  const p = curPage(); const ls = [...p.layers].sort((a, b) => num(a.z) - num(b.z)); const set = new Set(S.sel);
+  if (dir === 'front') { const keep = ls.filter((l) => !set.has(l._uid)), mv = ls.filter((l) => set.has(l._uid)); ls.length = 0; ls.push(...keep, ...mv); }
+  else if (dir === 'back') { const keep = ls.filter((l) => !set.has(l._uid)), mv = ls.filter((l) => set.has(l._uid)); ls.length = 0; ls.push(...mv, ...keep); }
+  else if (dir === 'up') { for (let i = ls.length - 2; i >= 0; i--) if (set.has(ls[i]._uid) && !set.has(ls[i + 1]._uid)) [ls[i], ls[i + 1]] = [ls[i + 1], ls[i]]; }
+  else { for (let i = 1; i < ls.length; i++) if (set.has(ls[i]._uid) && !set.has(ls[i - 1]._uid)) [ls[i], ls[i - 1]] = [ls[i - 1], ls[i]]; }
+  ls.forEach((l, i) => (l.z = i + 1)); commit();
+}
+function alignSel(how) {
+  const ls = selLayers(); if (!ls.length) return; const hOf = (l) => (l.type === 'text' ? (layerEl(l._uid)?.offsetHeight || 0) / stage.H * 100 : num(l.h));
+  const box = ls.length > 1 ? { x0: Math.min(...ls.map((l) => num(l.x))), x1: Math.max(...ls.map((l) => num(l.x) + num(l.w))), y0: Math.min(...ls.map((l) => num(l.y))), y1: Math.max(...ls.map((l) => num(l.y) + hOf(l))) } : { x0: 0, x1: 100, y0: 0, y1: 100 };
+  for (const l of ls) {
+    if (how === 'l') l.x = round(box.x0); if (how === 'r') l.x = round(box.x1 - num(l.w)); if (how === 'c') l.x = round((box.x0 + box.x1) / 2 - num(l.w) / 2);
+    if (how === 't') l.y = round(box.y0); if (how === 'b') l.y = round(box.y1 - hOf(l)); if (how === 'm') l.y = round((box.y0 + box.y1) / 2 - hOf(l) / 2);
+  }
+  commit();
+}
+function nudge(dx, dy) { const ls = selLayers(); if (!ls.length) return; ls.forEach((l) => { l.x = round(num(l.x) + dx); l.y = round(num(l.y) + dy); const el = layerEl(l._uid); if (el) applyLayerStyle(el, l); }); drawOverlay(); syncInspector(); debCommit(); }
+document.addEventListener('keydown', (e) => {
+  const t = e.target; if (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable || document.querySelector('.mb')) return;
+  const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if (mod && k === 'y') { e.preventDefault(); redo(); }
+  else if (mod && k === 'd') { e.preventDefault(); duplicateSel(); }
+  else if (mod && k === 'c') copySel(); else if (mod && k === 'v') pasteClip();
+  else if (mod && k === 'a') { e.preventDefault(); S.sel = (curPage()?.layers || []).map((l) => l._uid); drawOverlay(); renderInspector(); renderLeft(); }
+  else if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSel(); }
+  else if (k === 'escape') selectOnly(null);
+  else if (k.startsWith('arrow')) { e.preventDefault(); const s = e.shiftKey ? 1 : 0.1; nudge(k === 'arrowleft' ? -s : k === 'arrowright' ? s : 0, k === 'arrowup' ? -s : k === 'arrowdown' ? s : 0); }
+  else if (k === '[') reorderZ('down'); else if (k === ']') reorderZ('up');
+});
+
+/* =====================  PANELES  ===================== */
+function refreshAll(keepSel) { renderStage(); renderLeft(); renderInspector(); updateBadge(); }
+const layerLabel = (l) => ({
+  image: () => '🖼 ' + (l.editor?.kind === 'text' ? '“' + (l.editor.text || '').split('\n')[0].slice(0, 22) + '”' : (l.src || 'imagen').split('/').pop()),
+  slot: () => '▢ ' + (stickerById(l.sticker)?.name || l.sticker || 'casilla vacía'),
+  puzzle: () => '▦ Foto ' + (l.puzzleId || ''), text: () => 'T ' + (l.text || '').slice(0, 22), audio: () => '♪ ' + (l.label || (l.src || '').split('/').pop() || 'audio'),
+}[l.type] || (() => l.type))();
+function placedStickerIds() {
+  const set = new Set();
+  for (const p of S.album.pages) for (const l of p.layers) { if (l.type === 'slot' && l.sticker) set.add(l.sticker); if (l.type === 'puzzle') puzzleById(l.puzzleId)?.stickerIds?.forEach((i) => set.add(i)); }
+  return set;
+}
+const nextNumber = () => Math.max(0, ...S.cromos.stickers.map((s) => num(s.number))) + 1;
+
+function renderLeft() {
+  $$('#ltabs .tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.t === S.tab));
+  const pane = $('#lpane'); const top = pane.scrollTop; pane.replaceChildren();
+  ({ pages: paneePages, layers: paneLayers, stickers: paneStickers, assets: paneAssets, album: paneAlbum, more: paneMore }[S.tab] || paneePages)(pane);
+  pane.scrollTop = top;
+}
+$('#ltabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (b) { S.tab = b.dataset.t; renderLeft(); } });
+
+/* ---- Páginas ---- */
+function uniquePageId(base) { let id = slug(base) || 'pagina', n = 2; const ids = new Set(S.album.pages.map((p) => p.pageId)); const b = id; while (ids.has(id)) id = b + '-' + n++; return id; }
+async function addPage(sectionId) {
+  const title = await askText('Nueva página', 'Título de la página', 'Página nueva'); if (!title) return;
+  const p = { pageId: uniquePageId(title), sectionId: sectionId || S.album.sections[0]?.sectionId || '', title, background: { type: 'color', color: '#f3ecff' }, layers: [] };
+  const cur = curPage(); const at = cur ? S.album.pages.indexOf(cur) + 1 : S.album.pages.length; S.album.pages.splice(at, 0, p); S.pageId = p.pageId; S.sel = []; commit();
+}
+function movePage(p, dir) {
+  const arr = S.album.pages; const i = arr.indexOf(p); let j = i + dir;
+  while (j >= 0 && j < arr.length && arr[j].sectionId !== p.sectionId) j += dir;
+  if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; commit();
+}
+async function delPage(p) {
+  const n = p.layers.length; if (!(await confirmBox(`¿Eliminar la página «${p.title}»${n ? ` y sus ${n} capas` : ''}? Los cromos del catálogo no se borran.`, 'Eliminar'))) return;
+  const i = S.album.pages.indexOf(p); S.album.pages.splice(i, 1); if (S.pageId === p.pageId) S.pageId = S.album.pages[Math.max(0, i - 1)]?.pageId || null; S.sel = []; commit();
+}
+function dupPage(p) {
+  const c = clone(p); c.pageId = uniquePageId(p.pageId + '-copia'); c.title = p.title + ' (copia)'; const before = c.layers.length;
+  c.layers = c.layers.filter((l) => l.type !== 'slot' && l.type !== 'puzzle'); c.layers.forEach((l) => (l._uid = uid()));
+  S.album.pages.splice(S.album.pages.indexOf(p) + 1, 0, c); S.pageId = c.pageId; S.sel = []; commit();
+  if (before !== c.layers.length) toast(`Se omitieron ${before - c.layers.length} casilla(s) para no repetir cromos`);
+}
+function paneePages(pane) {
+  pane.append(h('div', { class: 'row wrap' }, h('button', { class: 'b pri', onclick: () => addPage() }, '+ Página'), h('button', { class: 'b', onclick: addSection }, '+ Sección')));
+  const groups = [...S.album.sections.map((s) => ({ s, pages: S.album.pages.filter((p) => p.sectionId === s.sectionId) }))];
+  const orphan = S.album.pages.filter((p) => !S.album.sections.some((s) => s.sectionId === p.sectionId)); if (orphan.length) groups.push({ s: { sectionId: '', title: 'Sin sección' }, pages: orphan });
+  for (const { s, pages } of groups) {
+    pane.append(h('div', { class: 'row' }, h('span', { class: 'sec-h grow' }, s.title), s.sectionId ? [h('button', { class: 'b sm', title: 'Agregar página aquí', onclick: () => addPage(s.sectionId) }, '+'), h('button', { class: 'b sm', title: 'Renombrar', onclick: () => editSection(s) }, '✎'), h('button', { class: 'b sm bad', title: 'Eliminar sección', onclick: () => delSection(s) }, '🗑')] : null));
+    for (const p of pages) pane.append(h('div', { class: 'item' + (p.pageId === S.pageId ? ' sel' : ''), onclick: () => { S.pageId = p.pageId; S.sel = []; refreshAll(); } },
+      h('span', { class: 't' }, p.title || p.pageId, h('div', { class: 's' }, `${p.pageId} · ${p.layers.length} capas`)),
+      h('button', { class: 'ib', title: 'Subir', onclick: (e) => { e.stopPropagation(); movePage(p, -1); } }, '▲'), h('button', { class: 'ib', title: 'Bajar', onclick: (e) => { e.stopPropagation(); movePage(p, 1); } }, '▼'),
+      h('button', { class: 'ib', title: 'Duplicar', onclick: (e) => { e.stopPropagation(); dupPage(p); } }, '⧉'), h('button', { class: 'ib', title: 'Eliminar', onclick: (e) => { e.stopPropagation(); delPage(p); } }, '🗑')));
+    if (!pages.length) pane.append(h('div', { class: 'muted' }, 'Sin páginas'));
+  }
+}
+async function addSection() {
+  const t = await askText('Nueva sección', 'Título de la sección'); if (!t) return; let id = slug(t), n = 2; const ids = new Set(S.album.sections.map((s) => s.sectionId)); const b = id; while (ids.has(id)) id = b + '-' + n++;
+  S.album.sections.push({ sectionId: id, title: t, subtitle: '' }); commit();
+}
+async function editSection(s) {
+  const t = await askText('Renombrar sección', 'Título', s.title); if (t == null || !t) return; const sub = await askText('Subtítulo de la sección', 'Subtítulo (opcional)', s.subtitle || ''); s.title = t; s.subtitle = sub ?? ''; commit();
+}
+async function delSection(s) {
+  const n = S.album.pages.filter((p) => p.sectionId === s.sectionId).length;
+  if (n) return toast(`La sección tiene ${n} página(s). Muévelas o elimínalas primero.`);
+  if (await confirmBox(`¿Eliminar la sección «${s.title}»?`, 'Eliminar')) { S.album.sections = S.album.sections.filter((x) => x !== s); commit(); }
+}
+
+/* ---- Capas ---- */
+function paneLayers(pane) {
+  const p = curPage(); if (!p) return;
+  pane.append(h('div', { class: 'muted' }, 'De arriba (al frente) hacia abajo (al fondo). Shift = selección múltiple.'));
+  [...p.layers].sort((a, b) => num(b.z) - num(a.z)).forEach((l) => pane.append(h('div', { class: 'item' + (S.sel.includes(l._uid) ? ' sel' : ''), onclick: (e) => { S.sel = e.shiftKey ? (S.sel.includes(l._uid) ? S.sel.filter((x) => x !== l._uid) : [...S.sel, l._uid]) : [l._uid]; drawOverlay(); renderInspector(); renderLeft(); } },
+    h('span', { class: 't' }, layerLabel(l), h('div', { class: 's' }, `${l.type} · z ${l.z}`)))));
+  if (!p.layers.length) pane.append(h('div', { class: 'drop' }, 'Esta página está vacía. Usa los botones de arriba para agregar texto, imágenes, casillas, fotos o audio.'));
+}
+
+/* ---- Cromos ---- */
+let stFilter = '';
+function paneStickers(pane) {
+  pane.append(h('div', { class: 'row wrap' }, h('button', { class: 'b pri', onclick: () => stickerDialog(null) }, '+ Cromo'), h('button', { class: 'b', onclick: bulkDialog }, 'Crear varios'), h('button', { class: 'b', onclick: importStickerImages }, 'Importar imágenes')));
+  const q = h('input', { type: 'search', placeholder: 'Buscar por nombre, id o número', value: stFilter, oninput: (e) => { stFilter = e.target.value; const pos = e.target.selectionStart; renderLeft(); const i = $('#lpane input[type=search]'); i.focus(); i.setSelectionRange(pos, pos); } }); pane.append(q);
+  const placed = placedStickerIds(); const f = stFilter.toLowerCase();
+  const list = S.cromos.stickers.filter((s) => !f || (s.name || '').toLowerCase().includes(f) || (s.stickerId || '').toLowerCase().includes(f) || String(s.number).includes(f));
+  pane.append(h('div', { class: 'muted' }, `${S.cromos.stickers.length} cromos · ${S.cromos.stickers.filter((s) => !placed.has(s.stickerId)).length} sin casilla`));
+  for (const s of list.slice(0, 300)) {
+    const u = assetUrl(s.image);
+    pane.append(h('div', { class: 'item', onclick: () => stickerDialog(s) }, u ? h('img', { class: 'thumb', src: u }) : h('div', { class: 'thumb' }),
+      h('span', { class: 't' }, `${String(s.number ?? '').padStart(3, '0')} · ${s.name}`, h('div', { class: 's' }, `${s.stickerId} · ${s.rarity}${s.puzzleId ? ' · pieza' : ''}`)),
+      h('span', { class: placed.has(s.stickerId) ? 'ok' : 'warn', title: placed.has(s.stickerId) ? 'Tiene casilla' : 'Sin casilla en ninguna página' }, placed.has(s.stickerId) ? '✓' : '○'),
+      s.puzzleId ? null : h('button', { class: 'ib', title: 'Poner casilla en esta página', onclick: (e) => { e.stopPropagation(); addSlots([s.stickerId]); } }, '＋')));
+  }
+}
+function stickerDialog(st) {
+  const isNew = !st; const o = st ? clone(st) : { stickerId: '', name: '', description: '', image: '', category: '', memberId: '', albumId: '', tourId: '', number: nextNumber(), rarity: 'normal', finish: '', available: true };
+  const F = {};
+  const inp = (k, label, type = 'text', extra = {}) => { const i = h('input', { type, value: o[k] ?? '', ...extra, oninput: () => { o[k] = type === 'number' ? num(i.value) : i.value; } }); F[k] = i; return h('label', { class: 'f' }, label, i); };
+  const sel = (k, label, opts) => { const s = h('select', { onchange: () => (o[k] = s.value) }, opts.map((v) => h('option', { value: v, selected: v === o[k] }, v || '—'))); return h('label', { class: 'f' }, label, s); };
+  const imgIn = h('input', { type: 'text', value: o.image || '', oninput: () => (o.image = imgIn.value) });
+  const body = h('div', {}, h('div', { class: 'g2' }, inp('stickerId', 'stickerId (permanente)', 'text', { disabled: !isNew && true, placeholder: 'BTS-JIN-001' }), inp('number', 'Número', 'number')),
+    inp('name', 'Nombre'), h('label', { class: 'f' }, 'Descripción', h('textarea', { oninput: (e) => (o.description = e.target.value) }, o.description || '')),
+    h('label', { class: 'f' }, 'Imagen (ruta en assets/ o enlace)', h('div', { class: 'row' }, imgIn, h('button', { class: 'b', onclick: async () => { const p = await pickAsset('image', 'cromos'); if (p) { o.image = p; imgIn.value = p; } } }, 'Elegir'))),
+    h('div', { class: 'g2' }, inp('category', 'Categoría'), h('label', { class: 'f' }, 'Integrante', (() => { const s = h('select', { onchange: () => (o.memberId = s.value) }, [h('option', { value: '' }, '—'), ...S.album.members.map((m) => h('option', { value: m.memberId, selected: m.memberId === o.memberId }, m.stageName || m.memberId))]); return s; })())),
+    h('div', { class: 'g2' }, inp('albumId', 'albumId (opcional)'), inp('tourId', 'tourId (opcional)')), h('div', { class: 'g2' }, sel('rarity', 'Rareza', RARITIES), sel('finish', 'Acabado', FINISHES)),
+    h('label', {}, h('input', { type: 'checkbox', checked: o.available !== false, onchange: (e) => (o.available = e.target.checked) }), ' Disponible en sobres'));
+  modal(isNew ? 'Nuevo cromo' : 'Editar cromo', body, { foot: [
+    !isNew && { label: 'Eliminar', cls: 'bad', fn: async () => { if (!(await confirmBox('¿Eliminar este cromo del catálogo? Las casillas que lo usan quedarán vacías. El progreso de quien ya lo tenga se conserva.', 'Eliminar'))) return false; S.cromos.stickers = S.cromos.stickers.filter((x) => x !== st); commit(); } },
+    { label: 'Cancelar' },
+    { label: 'Guardar', cls: 'pri', fn: () => { o.stickerId = (o.stickerId || '').trim(); if (!o.stickerId || !o.name) { toast('Falta el stickerId o el nombre'); return false; }
+      if (isNew && stickerById(o.stickerId)) { toast('Ya existe un cromo con ese stickerId'); return false; }
+      if (isNew) S.cromos.stickers.push(o); else Object.assign(st, o); commit(); } }].filter(Boolean) });
+}
+function bulkDialog() {
+  const v = { prefix: 'BTS-NUEVO-', start: 1, count: 6, namePat: 'Cromo {n}', rarity: 'normal', category: '', memberId: '' };
+  const f = (k, label, type = 'text') => h('label', { class: 'f' }, label, h('input', { type, value: v[k], oninput: (e) => (v[k] = type === 'number' ? num(e.target.value) : e.target.value) }));
+  modal('Crear varios cromos', h('div', {}, f('prefix', 'Prefijo del stickerId (ej. BTS-JIN-)'), h('div', { class: 'g2' }, f('start', 'Empezar en', 'number'), f('count', 'Cantidad', 'number')), f('namePat', 'Nombre ({n} = número)'), f('category', 'Categoría'),
+    h('label', { class: 'f' }, 'Rareza', h('select', { onchange: (e) => (v.rarity = e.target.value) }, RARITIES.map((r) => h('option', { value: r }, r)))), h('p', { class: 'muted' }, 'Los ids serán prefijo + número de 3 cifras (BTS-NUEVO-001…).')),
+    { foot: [{ label: 'Cancelar' }, { label: 'Crear', cls: 'pri', fn: () => {
+      let n = 0, skipped = 0; for (let i = 0; i < clamp(v.count, 1, 200); i++) { const k = v.start + i; const id = v.prefix + String(k).padStart(3, '0'); if (stickerById(id)) { skipped++; continue; }
+        S.cromos.stickers.push({ stickerId: id, name: v.namePat.replace('{n}', k), description: '', image: '', category: v.category, memberId: v.memberId, albumId: '', tourId: '', number: nextNumber(), rarity: v.rarity, finish: '', available: true }); n++; }
+      commit(); toast(`${n} cromos creados${skipped ? `, ${skipped} ya existían` : ''}`); } }] });
+}
+async function importStickerImages() {
+  const files = await pickFiles('image/*', true); if (!files.length) return;
+  const prefix = await askText('Importar imágenes como cromos', 'Prefijo del stickerId (ej. BTS-JIN-)', 'BTS-NUEVO-'); if (!prefix) return;
+  let k = 1; for (const f of files) { const path = await stageFile(f, 'cromos'); let id; do { id = prefix + String(k++).padStart(3, '0'); } while (stickerById(id));
+    S.cromos.stickers.push({ stickerId: id, name: f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '), description: '', image: path, category: '', memberId: '', albumId: '', tourId: '', number: nextNumber(), rarity: 'normal', finish: '', available: true }); }
+  commit(); toast(`${files.length} cromos creados`);
+}
+function stickerPicker(multi = false) {
+  return new Promise((res) => {
+    const chosen = new Set(); const placed = placedStickerIds(); let f = '';
+    const list = h('div'); const draw = () => { list.replaceChildren(); const arr = S.cromos.stickers.filter((s) => !s.puzzleId).filter((s) => !f || (s.name + s.stickerId + s.number).toLowerCase().includes(f)).sort((a, b) => (placed.has(a.stickerId) ? 1 : 0) - (placed.has(b.stickerId) ? 1 : 0) || num(a.number) - num(b.number));
+      for (const s of arr.slice(0, 200)) { const u = assetUrl(s.image); list.append(h('div', { class: 'item' + (chosen.has(s.stickerId) ? ' sel' : ''), onclick: () => { if (!multi) { close(); res([s.stickerId]); return; } chosen.has(s.stickerId) ? chosen.delete(s.stickerId) : chosen.add(s.stickerId); draw(); } },
+        u ? h('img', { class: 'thumb', src: u }) : h('div', { class: 'thumb' }), h('span', { class: 't' }, `${String(s.number).padStart(3, '0')} · ${s.name}`, h('div', { class: 's' }, s.stickerId)), placed.has(s.stickerId) ? h('span', { class: 'pill' }, 'ya tiene casilla') : h('span', { class: 'warn' }, '○'))); }
+      if (!arr.length) list.append(h('div', { class: 'muted' }, 'No hay cromos. Crea algunos en la pestaña Cromos.')); };
+    const q = h('input', { type: 'search', placeholder: 'Buscar…', oninput: (e) => { f = e.target.value.toLowerCase(); draw(); } }); draw();
+    const close = modal(multi ? 'Elegir cromos (varios)' : 'Elegir cromo', h('div', {}, q, h('div', { style: { maxHeight: '50vh', overflow: 'auto', marginTop: '6px' } }, list)), { foot: [{ label: 'Cancelar', fn: () => res(null) }, multi && { label: 'Agregar', cls: 'pri', fn: () => res([...chosen]) }].filter(Boolean) });
+  });
+}
+function addSlots(ids) {
+  const p = curPage(); if (!p) return toast('Primero crea una página'); if (!ids.length) return;
+  const n = ids.length, cols = n === 1 ? 1 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols); const w = n === 1 ? 34 : Math.min(30, 84 / cols - 2), hh = round(w * 1.1); const gx = (100 - cols * w) / (cols + 1);
+  const out = []; ids.forEach((id, i) => { const c = i % cols, r = Math.floor(i / cols); const l = { type: 'slot', sticker: id, x: round(gx + c * (w + gx)), y: round(24 + r * (hh + 3)), w, h: hh, r: 0, shape: 'rect', radius: 3, _uid: uid(), z: MAX_Z() + 1 + i, opacity: 1 }; p.layers.push(l); out.push(l._uid); });
+  S.sel = out; commit();
+}
+
+/* ---- Recursos ---- */
+function assetKind(path, a) { const m = (a?.mime || '').toLowerCase(); return m.startsWith('audio') || /\.(mp3|m4a|ogg|wav|aac)$/i.test(path) ? 'audio' : 'image'; }
+function paneAssets(pane) {
+  const folder = h('select', {}, FOLDERS.map((f) => h('option', { value: f, selected: f === (S.upFolder || 'decoraciones') }, 'assets/' + f))); folder.onchange = () => (S.upFolder = folder.value);
+  const drop = h('div', { class: 'drop' }, 'Arrastra aquí imágenes, audios o fuentes (.ttf/.otf/.woff) — o ', h('button', { class: 'b sm', onclick: async () => { const f = await pickFiles('image/*,audio/*,.ttf,.otf,.woff,.woff2', true); await handleFiles(f, folder.value); } }, 'elige archivos'));
+  pane.append(h('label', { class: 'f' }, 'Carpeta destino', folder), drop);
+  pane.append(h('h3', {}, 'Adornos incluidos'), h('div', { class: 'grid-a' }, Object.entries(DECOS).map(([k, svg]) => h('div', { class: 'tile', title: k, onclick: () => addDeco(k) }, h('img', { src: 'data:image/svg+xml;utf8,' + encodeURIComponent(svg) }), h('span', { class: 'n' }, k)))));
+  const list = [...S.assets].filter(([p]) => !p.includes('/audio/') || true);
+  pane.append(h('h3', {}, `Tus archivos nuevos (${list.length})`), h('div', { class: 'muted' }, 'Se suben a GitHub al publicar. Toca uno para insertarlo.'));
+  const g = h('div', { class: 'grid-a' });
+  for (const [path, a] of list) { const k = assetKind(path, a); g.append(h('div', { class: 'tile', title: path, onclick: () => (k === 'audio' ? addAudio(path) : addImageLayer(path)) }, k === 'audio' ? h('div', { style: { display: 'grid', placeItems: 'center', height: '100%', fontSize: '24px' } }, '♪') : h('img', { src: a.url }), h('span', { class: 'n' }, path.split('/').pop()))); }
+  pane.append(g);
+  pane.append(h('h3', {}, 'Fuentes (para Texto→imagen)'), h('div', { class: 'muted' }, 'Descarga una fuente en dafont.com, súbela aquí y úsala en Texto→imagen. Se guardan en este navegador.'));
+  for (const f of S.fonts) pane.append(h('div', { class: 'item' }, h('span', { class: 't', style: { fontFamily: `"${f.family}"`, fontSize: '16px' } }, f.name), h('button', { class: 'ib', onclick: async () => { S.fonts = S.fonts.filter((x) => x !== f); await saveFonts(); renderLeft(); } }, '🗑')));
+  pane.append(h('button', { class: 'b', onclick: async () => handleFiles(await pickFiles('.ttf,.otf,.woff,.woff2', true), folder.value) }, '+ Subir fuente'));
+}
+async function handleFiles(files, folder = 'decoraciones') {
+  for (const f of files) {
+    const n = f.name.toLowerCase();
+    if (/\.(ttf|otf|woff2?)$/.test(n)) { const id = uid(); const name = f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '); const fo = { id, name, family: 'F' + id + ' ' + name, blob: f }; try { await registerFont(fo); S.fonts.push(fo); await saveFonts(); toast('Fuente agregada: ' + name); } catch { toast('No se pudo leer la fuente ' + f.name); } }
+    else if (n.endsWith('.json')) { await openJsonFiles([f]); }
+    else if (f.type.startsWith('audio/') || /\.(mp3|m4a|ogg|wav|aac)$/.test(n)) { const p = await stageFile(f, 'audio'); addAudio(p); }
+    else if (f.type.startsWith('image/')) { const p = await stageFile(f, folder); await addImageLayer(p); }
+  }
+  renderLeft();
+}
+async function addImageLayer(path, extra = {}) {
+  const u = assetUrl(path); let ar = 1; try { const im = await loadImageEl(u); ar = im.naturalWidth / im.naturalHeight || 1; } catch {}
+  const w = clamp(ar >= 1 ? 40 : 30, 5, 90), hh = round(w * aspect() / ar); return addLayer({ type: 'image', src: path, x: round((100 - w) / 2), y: round(clamp((100 - hh) / 2, 0, 90)), w, h: hh, flipX: false, ...extra });
+}
+async function addDeco(k) { const path = `assets/decoraciones/deco-${k}.svg`; if (!S.assets.has(path)) stageBlob(path, new Blob([DECOS[k]], { type: 'image/svg+xml' })); const w = k === 'cinta' ? 40 : 14; await addImageLayer(path, { w, h: round(w * aspect() / (k === 'cinta' ? 200 / 60 : 1)) }); }
+function addAudio(path) { return addLayer({ type: 'audio', src: path, icon: '', label: '', x: 40, y: 40, w: 16, h: round(16 * aspect()), shape: 'circle', radius: 0, loop: false, volume: 0.8 }); }
+
+/* ---- Álbum / miembros ---- */
+function paneAlbum(pane) {
+  const A = S.album.album;
+  const fld = (k, label, ph = '', asset = null) => { const i = h('input', { type: 'text', value: A[k] ?? '', placeholder: ph, oninput: () => { A[k] = i.value; debCommit(); } }); return h('label', { class: 'f' }, label, asset ? h('div', { class: 'row' }, i, h('button', { class: 'b', onclick: async () => { const p = await pickAsset(asset === 'audio' ? 'audio' : 'image', asset === 'audio' ? 'audio' : 'portadas'); if (p) { A[k] = p; i.value = p; commit(); } } }, '…')) : i); };
+  pane.append(h('h3', {}, 'Datos del álbum'), fld('title', 'Título'), fld('subtitle', 'Subtítulo'), fld('collectionName', 'Nombre de la colección'), fld('edition', 'Edición'),
+    h('label', { class: 'f' }, 'Proporción de página (ancho/alto)', h('input', { type: 'number', step: '0.01', min: '0.3', max: '2', value: A.pageAspect, onchange: (e) => { A.pageAspect = clamp(num(e.target.value, 0.75), 0.3, 2); commit(); } })),
+    fld('coverImage', 'Imagen de portada', 'assets/portadas/…', 'image'), fld('slotMark', 'Marca de casillas vacías', 'assets/decoraciones/…', 'image'),
+    h('label', { class: 'f' }, 'Mensaje de bienvenida', h('textarea', { oninput: (e) => { A.welcomeMessage = e.target.value; debCommit(); } }, A.welcomeMessage || '')),
+    h('label', { class: 'f' }, 'Mensaje al completar', h('textarea', { oninput: (e) => { A.completionMessage = e.target.value; debCommit(); } }, A.completionMessage || '')),
+    fld('homeUrl', 'Enlace «Inicio» (vacío = oculto)'), fld('minigamesUrl', 'Enlace «Minijuegos» (vacío = oculto)'), fld('musicUrl', 'Música de fondo (ruta o https)', 'assets/audio/…', 'audio'));
+  pane.append(h('h3', {}, 'Integrantes'), h('button', { class: 'b', onclick: () => memberDialog(null) }, '+ Integrante'));
+  for (const m of S.album.members) pane.append(h('div', { class: 'item', onclick: () => memberDialog(m) }, h('span', { class: 't' }, m.stageName || m.memberId, h('div', { class: 's' }, m.memberId))));
+}
+function memberDialog(m) {
+  const isNew = !m; const o = m ? clone(m) : { memberId: '', stageName: '', fullName: '', image: '', biography: '', birthDate: '', activities: [], facts: [], projects: [] };
+  const t = (k, label, type = 'text', dis) => h('label', { class: 'f' }, label, h('input', { type, value: o[k] ?? '', disabled: dis, oninput: (e) => (o[k] = e.target.value) }));
+  const ta = (k, label) => h('label', { class: 'f' }, label + ' (uno por línea)', h('textarea', { oninput: (e) => (o[k] = e.target.value.split('\n').map((x) => x.trim()).filter(Boolean)) }, (o[k] || []).join('\n')));
+  const imgI = h('input', { type: 'text', value: o.image || '', oninput: (e) => (o.image = e.target.value) });
+  modal(isNew ? 'Nuevo integrante' : 'Editar integrante', h('div', {}, h('div', { class: 'g2' }, t('memberId', 'memberId (permanente)', 'text', !isNew), t('stageName', 'Nombre artístico')), t('fullName', 'Nombre completo'),
+    h('label', { class: 'f' }, 'Foto', h('div', { class: 'row' }, imgI, h('button', { class: 'b', onclick: async () => { const p = await pickAsset('image', 'integrantes'); if (p) { o.image = p; imgI.value = p; } } }, '…'))),
+    h('label', { class: 'f' }, 'Biografía', h('textarea', { oninput: (e) => (o.biography = e.target.value) }, o.biography || '')), t('birthDate', 'Fecha de nacimiento (AAAA-MM-DD)'), ta('activities', 'Actividades'), ta('facts', 'Datos interesantes'), ta('projects', 'Proyectos destacados'),
+    h('p', { class: 'muted' }, 'Deja vacío lo que no tengas verificado; no inventes datos.')),
+    { foot: [!isNew && { label: 'Eliminar', cls: 'bad', fn: async () => { if (!(await confirmBox('¿Eliminar integrante?', 'Eliminar'))) return false; S.album.members = S.album.members.filter((x) => x !== m); commit(); } }, { label: 'Cancelar' }, { label: 'Guardar', cls: 'pri', fn: () => { o.memberId = slug(o.memberId); if (!o.memberId) { toast('Falta memberId'); return false; } if (isNew && S.album.members.some((x) => x.memberId === o.memberId)) { toast('memberId repetido'); return false; } if (isNew) S.album.members.push(o); else Object.assign(m, o); commit(); } }].filter(Boolean) });
+}
+
+/* ---- Más: conexión y otros JSON ---- */
+function paneMore(pane) {
+  const C = S.cfg; const fi = (k, label, type = 'text', ph = '') => h('label', { class: 'f' }, label, h('input', { type, value: C[k] || '', placeholder: ph, oninput: (e) => { C[k] = e.target.value.trim(); cfgSave(); } }));
+  pane.append(h('h3', {}, 'Vista previa de imágenes'), h('div', { class: 'muted' }, 'URL de tu álbum ya publicado (GitHub Pages) para ver en el editor las imágenes que ya están en el repositorio.'), fi('baseUrl', 'URL del sitio', 'url', 'https://usuario.github.io/repositorio'),
+    h('button', { class: 'b', onclick: () => { cfgSave(); refreshAll(); } }, 'Aplicar y refrescar'));
+  pane.append(h('h3', {}, 'Publicar en GitHub'), h('div', { class: 'muted' }, 'Token fino (fine-grained) con permiso «Contents: Read and write» solo sobre tu repositorio. Nunca se envía a otro sitio que api.github.com.'),
+    h('div', { class: 'g2' }, fi('owner', 'Usuario/organización'), fi('repo', 'Repositorio')), h('div', { class: 'g2' }, fi('branch', 'Rama'), fi('prefix', 'Carpeta del sitio en el repo (vacío = raíz)')),
+    fi('token', 'Token', 'password'), h('label', {}, h('input', { type: 'checkbox', checked: C.remember, onchange: (e) => { C.remember = e.target.checked; cfgSave(); } }), ' Recordar el token en este dispositivo'));
+  pane.append(h('h3', {}, 'Otros JSON (sobres, tienda, recompensas)'));
+  for (const k of ['sobres', 'tienda', 'recompensas']) pane.append(h('div', { class: 'item', onclick: () => extraDialog(k) }, h('span', { class: 't' }, `${k}.json`, h('div', { class: 's' }, S.extras[k] ? 'cargado · editar' : 'no cargado · crear')), h('span', { class: 'pill' }, S.extras[k]?.revision ?? '—')));
+  pane.append(h('h3', {}, 'Borrador'), h('div', { class: 'muted' }, 'Tu trabajo se guarda solo en este navegador mientras editas.'), h('button', { class: 'b bad', onclick: async () => { if (await confirmBox('¿Borrar el borrador guardado en este navegador? El proyecto abierto no se cierra.', 'Borrar')) { await idb.del('draft'); toast('Borrador borrado'); } } }, 'Borrar borrador'));
+}
+function extraDialog(k) {
+  const tpl = { sobres: { schemaVersion: 1, revision: '1', welcomePacks: { clasico: 5 }, types: [{ packId: 'clasico', name: 'Clásico', description: '', image: '', count: 5, rewardWeight: 1, probabilities: { normal: 70, especial: 20, raro: 8, epico: 2, legendario: 0 } }] }, tienda: { schemaVersion: 1, revision: '1', items: [] }, recompensas: { schemaVersion: 1, revision: '1', rules: [] } }[k];
+  const ta = h('textarea', { style: { minHeight: '300px', fontFamily: 'monospace', fontSize: '12px' } }, JSON.stringify(S.extras[k] || tpl, null, 2)); const msg = h('div', { class: 'muted' });
+  modal(`${k}.json`, h('div', {}, ta, msg), { wide: true, foot: [{ label: 'Cancelar' }, { label: 'Aplicar', cls: 'pri', fn: () => { try { const o = JSON.parse(ta.value); if (typeof o !== 'object' || Array.isArray(o)) throw new Error('Debe ser un objeto'); o.revision = String(o.revision ?? '1'); o.schemaVersion = o.schemaVersion || 1; S.extras[k] = o; commit(); } catch (e) { msg.textContent = 'JSON inválido: ' + e.message; msg.className = 'err'; return false; } } }] });
+}
+
+/* =====================  INSPECTOR  ===================== */
+function syncInspector() {
+  const l = selLayers()[0]; if (!l || S.sel.length !== 1) return;
+  $$('#rpane [data-k]').forEach((i) => { if (document.activeElement !== i) i.value = l[i.dataset.k] ?? ''; });
+}
+function nf(label, key, l, step = 0.1, min, max) {
+  const i = h('input', { type: 'number', step, 'data-k': key, value: l[key] ?? '', oninput: () => { let v = num(i.value, 0); if (min != null) v = Math.max(min, v); if (max != null) v = Math.min(max, v); l[key] = v; liveRefresh(l, key); } });
+  return h('label', { class: 'f' }, label, i);
+}
+function liveRefresh(l, key) {
+  if (key === 'w' && lockOf(l) && l.type !== 'text' && l.type !== 'slot') { /* proporción solo al arrastrar */ }
+  refreshLayerEl(l); debCommit();
+}
+function tf(label, key, l, { area = false, ph = '' } = {}) { const i = h(area ? 'textarea' : 'input', { type: area ? undefined : 'text', placeholder: ph, oninput: () => { l[key] = i.value; refreshLayerEl(l); debCommit(); } }); i.value = l[key] ?? ''; return h('label', { class: 'f' }, label, i); }
+function pathField(label, key, l, kind, folder) {
+  const i = h('input', { type: 'text', value: l[key] ?? '', oninput: () => { l[key] = i.value; refreshLayerEl(l); debCommit(); } });
+  return h('label', { class: 'f' }, label, h('div', { class: 'row' }, i, h('button', { class: 'b', onclick: async () => { const p = await pickAsset(kind, folder); if (p != null) { l[key] = p; i.value = p; refreshLayerEl(l); commit(); } } }, 'Elegir')));
+}
+function sectionSelect(cur, onch, allowEmpty) { const s = h('select', { onchange: () => onch(s.value) }, [allowEmpty && h('option', { value: '' }, '— ninguna —'), ...S.album.sections.map((x) => h('option', { value: x.sectionId, selected: x.sectionId === cur }, x.title))].filter(Boolean)); return s; }
+function renderInspector() {
+  const pane = $('#rpane'); const top = pane.scrollTop; pane.replaceChildren(); const p = curPage();
+  if (!p) { pane.append(h('div', { class: 'muted' }, 'Crea o abre un proyecto.')); return; }
+  const ls = selLayers();
+  if (!ls.length) {
+    pane.append(h('h3', {}, 'Página'), tfp('Título', p, 'title'), h('label', { class: 'f' }, 'pageId (permanente)', h('input', { type: 'text', value: p.pageId, disabled: true })),
+      h('label', { class: 'f' }, 'Sección', sectionSelect(p.sectionId, (v) => { p.sectionId = v; commit(); })),
+      h('label', { class: 'f' }, 'Se desbloquea al completar la sección', sectionSelect(p.requiresSectionId || '', (v) => { if (v) p.requiresSectionId = v; else delete p.requiresSectionId; commit(); }, true)),
+      h('h3', {}, 'Fondo'));
+    const b = p.background; const tsel = h('select', { onchange: () => { b.type = tsel.value; commit(); } }, ['color', 'image'].map((t) => h('option', { value: t, selected: b.type === t }, t === 'color' ? 'Color' : 'Imagen')));
+    const col = h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(b.color || '') ? b.color : '#ffffff', oninput: () => { b.color = col.value; pageBgStyle(p, $('#main .pg')); debCommit(); } });
+    const src = h('input', { type: 'text', value: b.src || '', oninput: () => { b.src = src.value; debCommit(); } });
+    pane.append(h('label', { class: 'f' }, 'Tipo', tsel), h('label', { class: 'f' }, 'Color', col), h('label', { class: 'f' }, 'Imagen de fondo', h('div', { class: 'row' }, src, h('button', { class: 'b', onclick: async () => { const pth = await pickAsset('image', 'fondos'); if (pth) { b.type = 'image'; b.src = pth; src.value = pth; commit(); } } }, 'Elegir'))));
+    pane.append(h('h3', {}, 'Consejos'), h('div', { class: 'muted' }, 'Toca una capa para editarla. Arrastra las esquinas para cambiar tamaño y el punto dorado para girar. Shift = proporción/ángulos de 15°. Flechas = mover 0,1 % (con Shift 1 %).'));
+    return;
+  }
+  const bar = h('div', { class: 'row wrap' }, h('button', { class: 'b sm', title: 'Al frente', onclick: () => reorderZ('front') }, '⤒'), h('button', { class: 'b sm', title: 'Subir ([)', onclick: () => reorderZ('up') }, '↑'), h('button', { class: 'b sm', title: 'Bajar', onclick: () => reorderZ('down') }, '↓'), h('button', { class: 'b sm', title: 'Al fondo', onclick: () => reorderZ('back') }, '⤓'),
+    h('button', { class: 'b sm', onclick: duplicateSel }, 'Duplicar'), h('button', { class: 'b sm bad', onclick: deleteSel }, 'Eliminar'));
+  const al = h('div', { class: 'row wrap' }, [['l', '⇤'], ['c', '↔'], ['r', '⇥'], ['t', '⤒'], ['m', '↕'], ['b', '⤓']].map(([k, t]) => h('button', { class: 'b sm', title: { l: 'Izquierda', c: 'Centro', r: 'Derecha', t: 'Arriba', m: 'Medio', b: 'Abajo' }[k], onclick: () => alignSel(k) }, t)));
+  if (ls.length > 1) { pane.append(h('h3', {}, `${ls.length} capas`), bar, h('h3', {}, 'Alinear respecto a la selección'), al); return; }
+  const l = ls[0];
+  pane.append(h('h3', {}, `Capa · ${l.type}`), bar, h('h3', {}, 'Posición y tamaño (% de la página)'), h('div', { class: 'g2' }, nf('X', 'x', l), nf('Y', 'y', l)), l.type === 'text' ? h('div', { class: 'g2' }, nf('Ancho', 'w', l, 0.1, 1)) : h('div', { class: 'g2' }, nf('Ancho', 'w', l, 0.1, 0.5), nf('Alto', 'h', l, 0.1, 0.5)),
+    h('div', { class: 'g3' }, nf('Giro °', 'r', l, 0.5), nf('Opacidad', 'opacity', l, 0.05, 0, 1), nf('z', 'z', l, 1)), h('div', { class: 'row' }, h('span', { class: 'muted' }, 'Alinear a la página:'), al.firstChild && al));
+  if (l.type !== 'text') pane.append(h('label', {}, h('input', { type: 'checkbox', checked: lockOf(l), onchange: (e) => S.lock.set(l._uid, e.target.checked) }), ' Mantener proporción al redimensionar'));
+  pane.append(h('h3', {}, 'Contenido'));
+  if (l.type === 'image') {
+    pane.append(pathField('Imagen', 'src', l, 'image', 'decoraciones'), h('label', {}, h('input', { type: 'checkbox', checked: !!l.flipX, onchange: (e) => { l.flipX = e.target.checked; refreshLayerEl(l); commit(); } }), ' Voltear horizontalmente'));
+    if (l.editor?.kind === 'text') pane.append(h('button', { class: 'b pri', onclick: () => textDialog(l) }, 'Editar texto/fuente'));
+    pane.append(h('button', { class: 'b', onclick: () => fitImageRatio(l) }, 'Ajustar a su proporción original'));
+  } else if (l.type === 'slot') {
+    const st = stickerById(l.sticker);
+    pane.append(h('div', { class: 'card' }, st ? `${String(st.number).padStart(3, '0')} · ${st.name}` : (l.sticker ? l.sticker + ' (no existe)' : 'Sin cromo asignado'), h('div', { class: 'row' }, h('button', { class: 'b', onclick: async () => { const r = await stickerPicker(false); if (r?.[0]) { l.sticker = r[0]; refreshLayerEl(l); commit(); } } }, 'Elegir cromo'), st && h('button', { class: 'b', onclick: () => { S.tab = 'stickers'; stickerDialog(st); } }, 'Editar cromo'))),
+      h('label', { class: 'f' }, 'Forma', (() => { const s = h('select', { onchange: () => { l.shape = s.value; refreshLayerEl(l); commit(); } }, ['rect', 'round', 'circle', 'custom'].map((v) => h('option', { value: v, selected: (l.shape || 'rect') === v }, v))); return s; })()),
+      nf('Radio de esquinas (%)', 'radius', l, 0.5, 0, 50), pathField('Imagen del hueco vacío (opcional)', 'emptySrc', l, 'image', 'decoraciones'));
+  } else if (l.type === 'puzzle') {
+    pane.append(h('label', { class: 'f' }, 'Foto en piezas', (() => { const s = h('select', { onchange: () => { l.puzzleId = s.value; refreshLayerEl(l); commit(); } }, [h('option', { value: '' }, '—'), ...S.cromos.puzzles.map((z) => h('option', { value: z.puzzleId, selected: z.puzzleId === l.puzzleId }, z.puzzleId))]); return s; })()),
+      h('button', { class: 'b', onclick: () => { const z = puzzleById(l.puzzleId); if (!z) return; l.h = round(num(l.w) * aspect() / (num(z.aspect, 1) || 1)); refreshLayerEl(l); commit(); renderInspector(); } }, 'Ajustar alto a la proporción de la foto'), h('div', { class: 'muted' }, 'Para no deformar la foto, el ancho/alto debe respetar su proporción.'));
+  } else if (l.type === 'text') {
+    const fs = h('select', { onchange: () => { l.font = fs.value; refreshLayerEl(l); commit(); } }, SYS_FONTS.map((f) => h('option', { value: f, selected: f === l.font }, f)));
+    pane.append(tf('Texto', 'text', l, { area: true }), h('label', { class: 'f' }, 'Fuente (del sistema)', fs), h('div', { class: 'g3' }, nf('Tamaño (% ancho)', 'size', l, 0.1, 0.5), h('label', { class: 'f' }, 'Color', (() => { const c = h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(l.color || '') ? l.color : '#2a1650', oninput: () => { l.color = c.value; refreshLayerEl(l); debCommit(); } }); return c; })()), h('label', { class: 'f' }, 'Alinear', (() => { const a = h('select', { onchange: () => { l.align = a.value; refreshLayerEl(l); commit(); } }, ['left', 'center', 'right'].map((v) => h('option', { value: v, selected: (l.align || 'left') === v }, v))); return a; })())),
+      h('div', { class: 'muted warn' }, 'Las fuentes que descargues no existen en el álbum. Para usarlas, crea el rótulo con «Texto→imagen».'), h('button', { class: 'b', onclick: () => textDialog(null, l.text) }, 'Convertir este texto en imagen…'));
+  } else if (l.type === 'audio') {
+    pane.append(pathField('Archivo de audio', 'src', l, 'audio', 'audio'), pathField('Icono (PNG/WebP con transparencia)', 'icon', l, 'image', 'decoraciones'), tf('Etiqueta', 'label', l),
+      h('label', { class: 'f' }, 'Forma', (() => { const s = h('select', { onchange: () => { l.shape = s.value; refreshLayerEl(l); commit(); } }, ['circle', 'rect'].map((v) => h('option', { value: v, selected: (l.shape || 'circle') === v }, v))); return s; })()), nf('Radio (si es rect, %)', 'radius', l, 0.5, 0, 50),
+      h('label', {}, h('input', { type: 'checkbox', checked: !!l.loop, onchange: (e) => { l.loop = e.target.checked; commit(); } }), ' Repetir (loop)'), nf('Volumen (0–1)', 'volume', l, 0.05, 0, 1), h('button', { class: 'b', onclick: () => previewAudio(l.src) }, '▶ Probar audio'));
+  }
+  pane.scrollTop = top;
+}
+const tfp = (label, obj, key) => { const i = h('input', { type: 'text', value: obj[key] ?? '', oninput: () => { obj[key] = i.value; debCommit(); } }); return h('label', { class: 'f' }, label, i); };
+let prevAudio = null;
+function previewAudio(src) { const u = assetUrl(src); if (!u) return toast('No hay vista previa de ese audio (súbelo o configura la URL del sitio)'); if (prevAudio) { prevAudio.pause(); prevAudio = null; return; } prevAudio = new Audio(u); prevAudio.onended = () => (prevAudio = null); prevAudio.play().catch(() => toast('El navegador no pudo reproducirlo')); }
+async function fitImageRatio(l) { const u = assetUrl(l.src); if (!u) return; try { const im = await loadImageEl(u); l.h = round(num(l.w) * aspect() / (im.naturalWidth / im.naturalHeight)); refreshLayerEl(l); commit(); renderInspector(); } catch { toast('No se pudo leer la imagen'); } }
+
+/* =====================  ELEGIR RECURSO  ===================== */
+function pickAsset(kind, folder = 'decoraciones') {
+  return new Promise((res) => {
+    const grid = h('div', { class: 'grid-a' }); let manual = '';
+    const items = [...S.assets].filter(([p, a]) => assetKind(p, a) === kind);
+    const draw = () => { grid.replaceChildren(); for (const [p, a] of items) grid.append(h('div', { class: 'tile', title: p, onclick: () => { close(); res(p); } }, kind === 'audio' ? h('div', { style: { display: 'grid', placeItems: 'center', height: '100%', fontSize: '24px' } }, '♪') : h('img', { src: a.url }), h('span', { class: 'n' }, p.split('/').pop()))); if (!items.length) grid.append(h('div', { class: 'muted' }, 'Aún no has subido archivos de este tipo.')); };
+    draw(); const mi = h('input', { type: 'text', placeholder: 'o escribe la ruta (assets/…) o un enlace https', oninput: (e) => (manual = e.target.value.trim()) });
+    const close = modal(kind === 'audio' ? 'Elegir audio' : 'Elegir imagen', h('div', {}, h('div', { class: 'row' }, h('button', { class: 'b pri', onclick: async () => { const f = await pickFiles(kind === 'audio' ? 'audio/*' : 'image/*', false); if (f[0]) { const p = await stageFile(f[0], kind === 'audio' ? 'audio' : folder); close(); res(p); } } }, 'Subir archivo…')), h('h3', {}, 'Archivos nuevos'), grid, h('h3', {}, 'Ruta manual'), mi), { foot: [{ label: 'Quitar', fn: () => res('') }, { label: 'Cancelar', fn: () => res(null) }, { label: 'Usar ruta', cls: 'pri', fn: () => { if (!manual) return false; res(manual); } }] });
+  });
+}
+
+/* =====================  TEXTO → IMAGEN  ===================== */
+const GENERIC = new Set(['serif', 'sans-serif', 'cursive', 'monospace', 'fantasy']);
+async function renderTextImage(o) {
+  const q = (f) => (GENERIC.has(f) ? f : `"${f}"`);
+  let px = o.size; const fontOf = (p) => `${o.italic ? 'italic ' : ''}${o.bold ? '700' : '400'} ${p}px ${q(o.font)}, serif`;
+  await document.fonts.load(fontOf(px), o.text || 'A').catch(() => {});
+  const lines = (o.text || ' ').split('\n'); const c = document.createElement('canvas'); let ctx = c.getContext('2d', { willReadFrequently: true });
+  const setf = (cx, p) => { cx.font = fontOf(p); if ('letterSpacing' in cx) cx.letterSpacing = o.spacing + 'px'; };
+  setf(ctx, px); let widths = lines.map((l) => ctx.measureText(l).width); let maxW = Math.max(...widths, 1);
+  if (maxW > 3600) { px = px * 3600 / maxW; setf(ctx, px); widths = lines.map((l) => ctx.measureText(l).width); maxW = Math.max(...widths, 1); }
+  const lh = px * o.lineHeight, pad = Math.ceil(o.strokeW + o.shadowBlur + Math.abs(o.shadowX) + Math.abs(o.shadowY) + px * 0.3);
+  c.width = Math.ceil(maxW + pad * 2); c.height = Math.ceil(lh * lines.length + pad * 2); ctx = c.getContext('2d', { willReadFrequently: true }); setf(ctx, px);
+  ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+  const ax = o.align === 'center' ? pad + maxW / 2 : o.align === 'right' ? pad + maxW : pad; ctx.textAlign = o.align;
+  let fill = o.color; if (o.gradient) { const g = ctx.createLinearGradient(0, pad, 0, pad + lh * lines.length); g.addColorStop(0, o.color); g.addColorStop(1, o.color2); fill = g; }
+  lines.forEach((ln, i) => {
+    const y = pad + lh * (i + 0.5);
+    if (o.strokeW > 0) { ctx.save(); if (o.shadowBlur || o.shadowX || o.shadowY) { ctx.shadowColor = o.shadowColor; ctx.shadowBlur = o.shadowBlur; ctx.shadowOffsetX = o.shadowX; ctx.shadowOffsetY = o.shadowY; } ctx.lineWidth = o.strokeW * 2; ctx.strokeStyle = o.strokeColor; ctx.strokeText(ln, ax, y); ctx.restore(); ctx.fillStyle = fill; ctx.fillText(ln, ax, y); }
+    else { ctx.save(); if (o.shadowBlur || o.shadowX || o.shadowY) { ctx.shadowColor = o.shadowColor; ctx.shadowBlur = o.shadowBlur; ctx.shadowOffsetX = o.shadowX; ctx.shadowOffsetY = o.shadowY; } ctx.fillStyle = fill; ctx.fillText(ln, ax, y); ctx.restore(); }
+  });
+  const d = ctx.getImageData(0, 0, c.width, c.height).data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 6) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < x0) return c; const m = 2; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(c.width - 1, x1 + m); y1 = Math.min(c.height - 1, y1 + m);
+  const out = document.createElement('canvas'); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1; out.getContext('2d').drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height); return out;
+}
+function textDialog(layer, presetText) {
+  const m = layer?.editor?.kind === 'text' ? layer.editor : {};
+  const o = { text: m.text ?? presetText ?? 'Texto', font: m.font ?? (S.fonts[0]?.family || 'Georgia'), size: m.size ?? 160, bold: m.bold ?? false, italic: m.italic ?? false, color: m.color ?? '#ffffff', gradient: m.gradient ?? false, color2: m.color2 ?? '#f6b7de', strokeW: m.strokeW ?? 8, strokeColor: m.strokeColor ?? '#5b2da8', shadowColor: m.shadowColor ?? '#00000088', shadowBlur: m.shadowBlur ?? 10, shadowX: m.shadowX ?? 4, shadowY: m.shadowY ?? 6, align: m.align ?? 'center', lineHeight: m.lineHeight ?? 1.1, spacing: m.spacing ?? 0 };
+  const prev = h('div', { class: 'chk' }); let cv = null, tm;
+  const draw = () => { clearTimeout(tm); tm = setTimeout(async () => { cv = await renderTextImage(o); prev.replaceChildren(cv); }, 120); };
+  const bind = (k, el, type) => { const fn = () => { o[k] = type === 'n' ? num(el.value) : type === 'b' ? el.checked : el.value; draw(); }; el.addEventListener('input', fn); return el; };
+  const nfield = (k, label, min, max, step = 1) => h('label', { class: 'f' }, label, bind(k, h('input', { type: 'number', min, max, step, value: o[k] }), 'n'));
+  const cfield = (k, label) => h('label', { class: 'f' }, label, bind(k, h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(o[k]) ? o[k] : '#000000' })));
+  const fontSel = h('select', {}, [...S.fonts.map((f) => h('option', { value: f.family, selected: f.family === o.font }, '★ ' + f.name)), ...SYS_FONTS.map((f) => h('option', { value: f, selected: f === o.font }, f))]); bind('font', fontSel);
+  const ta = bind('text', h('textarea', { style: { minHeight: '70px' } }, o.text));
+  const shadowHex = h('input', { type: 'color', value: '#000000', oninput: () => { o.shadowColor = shadowHex.value + '99'; draw(); } });
+  const body = h('div', { class: 'g2' }, h('div', {}, h('label', { class: 'f' }, 'Texto', ta), h('label', { class: 'f' }, 'Fuente', fontSel), S.fonts.length ? null : h('div', { class: 'muted warn' }, 'Sube fuentes en Recursos → Fuentes para verlas aquí.'),
+    h('div', { class: 'g3' }, nfield('size', 'Tamaño px', 20, 600, 5), nfield('lineHeight', 'Interlínea', 0.6, 2, 0.05), nfield('spacing', 'Espaciado', -10, 40, 1)),
+    h('div', { class: 'row' }, h('label', {}, bind('bold', h('input', { type: 'checkbox', checked: o.bold }), 'b'), ' Negrita'), h('label', {}, bind('italic', h('input', { type: 'checkbox', checked: o.italic }), 'b'), ' Cursiva'),
+      h('label', { class: 'f', style: { margin: 0 } }, bind('align', h('select', {}, ['left', 'center', 'right'].map((v) => h('option', { value: v, selected: o.align === v }, v)))))),
+    h('div', { class: 'g3' }, cfield('color', 'Relleno'), h('label', { class: 'f' }, '¿Degradado?', bind('gradient', h('input', { type: 'checkbox', checked: o.gradient }), 'b')), cfield('color2', 'Color 2')),
+    h('div', { class: 'g2' }, nfield('strokeW', 'Contorno px', 0, 60), cfield('strokeColor', 'Color contorno')), h('div', { class: 'g4' }, nfield('shadowBlur', 'Sombra difum.', 0, 80), nfield('shadowX', 'Sombra X', -60, 60), nfield('shadowY', 'Sombra Y', -60, 60), h('label', { class: 'f' }, 'Color sombra', shadowHex))), h('div', {}, h('div', { class: 'muted' }, 'Vista previa (fondo a cuadros = transparente)'), prev));
+  draw();
+  modal(layer && layer.editor ? 'Editar texto como imagen' : 'Texto → imagen con fondo transparente', body, { wide: true, foot: [{ label: 'Cancelar' }, { label: layer && layer.editor ? 'Guardar cambios' : 'Insertar en la página', cls: 'pri', fn: async () => {
+    cv = await renderTextImage(o); const blob = await new Promise((r) => cv.toBlob(r, 'image/png')); const meta = { kind: 'text', ...o };
+    if (layer && layer.editor?.kind === 'text' && layer.src && S.assets.has(layer.src)) { stageBlob(layer.src, blob); layer.h = round(num(layer.w) * aspect() * cv.height / cv.width); layer.editor = meta; commit(); return; }
+    const path = uniquePath('decoraciones', 'texto-' + slug((o.text || '').split('\n')[0]).slice(0, 24) + '.png'); stageBlob(path, blob);
+    const w = clamp(cv.width / 1200 * 100, 8, 85), hh = round(w * aspect() * cv.height / cv.width); addLayer({ type: 'image', src: path, x: round((100 - w) / 2), y: round(clamp((100 - hh) / 2, 0, 95)), w: round(w), h: hh, flipX: false, editor: meta });
+  } }] });
+}
+
+/* =====================  FOTO EN PIEZAS  ===================== */
+async function puzzleDialog() {
+  const files = await pickFiles('image/*', false); const f = files[0]; if (!f) return;
+  const url = URL.createObjectURL(f); let im; try { im = await loadImageEl(url); } catch { return toast('No se pudo leer la imagen'); }
+  const ar = im.naturalWidth / im.naturalHeight; const base = slug(f.name.replace(/\.[^.]+$/, '')).toUpperCase();
+  const o = { puzzleId: 'FOTO-' + base, name: f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '), pieces: 6, orientation: ar >= 1 ? 'horizontal' : 'vertical', category: 'momentos', rarity: 'normal', finish: 'brillante', memberId: '', addToPage: true };
+  const prev = h('div', { style: { position: 'relative', width: '100%', maxWidth: '420px', aspectRatio: String(ar), background: `url("${url}") center/100% 100%`, borderRadius: '6px', overflow: 'hidden' } });
+  const grid = h('div', { style: { position: 'absolute', inset: 0 } }); prev.append(grid);
+  const colsOf = () => (o.orientation === 'vertical' ? 2 : o.pieces === 6 ? 3 : 2);
+  const drawG = () => { const c = colsOf(), r = o.pieces / c; grid.style.backgroundImage = `linear-gradient(90deg,transparent calc(100% - 1px),#fff 0),linear-gradient(transparent calc(100% - 1px),#fff 0)`; grid.style.backgroundSize = `calc(100%/${c}) 100%,100% calc(100%/${r})`; info.textContent = `${c} columnas × ${r} filas · proporción ${round(ar, 2)}`; };
+  const info = h('div', { class: 'muted' });
+  const T = (k, label) => h('label', { class: 'f' }, label, h('input', { type: 'text', value: o[k], oninput: (e) => (o[k] = e.target.value) }));
+  const body = h('div', { class: 'g2' }, h('div', {}, prev, info), h('div', {}, T('puzzleId', 'puzzleId'), T('name', 'Nombre de la foto'),
+    h('div', { class: 'g2' }, h('label', { class: 'f' }, 'Piezas', h('select', { onchange: (e) => { o.pieces = num(e.target.value); drawG(); } }, [4, 6].map((n) => h('option', { value: n, selected: n === 6 }, n)))), h('label', { class: 'f' }, 'Orientación', h('select', { onchange: (e) => { o.orientation = e.target.value; drawG(); } }, ['horizontal', 'vertical'].map((v) => h('option', { value: v, selected: v === o.orientation }, v))))),
+    h('div', { class: 'g2' }, T('category', 'Categoría'), h('label', { class: 'f' }, 'Rareza', h('select', { onchange: (e) => (o.rarity = e.target.value) }, RARITIES.map((r) => h('option', { value: r }, r))))),
+    h('label', {}, h('input', { type: 'checkbox', checked: true, onchange: (e) => (o.addToPage = e.target.checked) }), ' Colocar la foto en la página actual'), h('p', { class: 'muted' }, 'Se crean las piezas como cromos independientes (ID-1…ID-N) y el puzzle. Vertical = 2 columnas; horizontal de 6 = 3 columnas.')));
+  drawG();
+  modal('Foto en piezas', body, { wide: true, foot: [{ label: 'Cancelar', fn: () => URL.revokeObjectURL(url) }, { label: 'Crear', cls: 'pri', fn: async () => {
+    o.puzzleId = o.puzzleId.trim(); if (!o.puzzleId) { toast('Falta el puzzleId'); return false; } if (puzzleById(o.puzzleId)) { toast('Ya existe ese puzzleId'); return false; }
+    const path = await stageFile(f, 'fotos'); const ids = []; let n = nextNumber();
+    for (let i = 0; i < o.pieces; i++) { const id = `${o.puzzleId}-${i + 1}`; if (stickerById(id)) { toast('Ya existe el cromo ' + id); return false; } ids.push(id); S.cromos.stickers.push({ stickerId: id, name: `${o.name} · pieza ${i + 1}`, description: '', image: '', category: o.category, memberId: o.memberId, albumId: '', tourId: '', number: n++, rarity: o.rarity, finish: o.finish, available: true, puzzleId: o.puzzleId, pieceIndex: i }); }
+    S.cromos.puzzles.push({ puzzleId: o.puzzleId, image: path, pieces: o.pieces, orientation: o.orientation, aspect: round(ar, 4), stickerIds: ids });
+    if (o.addToPage && curPage()) { let w = 84, hh = w * aspect() / ar; if (hh > 66) { hh = 66; w = hh * ar / aspect(); } addLayer({ type: 'puzzle', puzzleId: o.puzzleId, x: round((100 - w) / 2), y: round(Math.max(2, (100 - hh) / 2)), w: round(w), h: round(hh) }); } else commit();
+    toast(`Foto creada: ${o.pieces} piezas`); } }] });
+}
+
+/* =====================  ABRIR  ===================== */
+function classify(o) { if (!o || typeof o !== 'object') return null; if (Array.isArray(o.pages)) return 'album'; if (Array.isArray(o.stickers)) return 'cromos'; if (Array.isArray(o.types)) return 'sobres'; if (Array.isArray(o.items)) return 'tienda'; if (Array.isArray(o.rules)) return 'recompensas'; return null; }
+async function openJsonFiles(files) {
+  const got = {}; for (const f of files) { try { const o = JSON.parse(await f.text()); const k = classify(o); if (k) got[k] = o; else toast(f.name + ': no parece un JSON del álbum'); } catch { toast(f.name + ': JSON inválido'); } }
+  applyLoaded(got);
+}
+function applyLoaded(got) {
+  if (!got.album && !got.cromos) return;
+  if (got.album && got.album.schemaVersion > 1) { toast('Este JSON es de una versión más nueva (' + got.album.schemaVersion + '). Actualiza el editor.'); return; }
+  const album = got.album || S.album, cromos = got.cromos || S.cromos; const extras = { sobres: got.sobres || S.extras.sobres, tienda: got.tienda || S.extras.tienda, recompensas: got.recompensas || S.extras.recompensas };
+  adopt(clone(album), clone(cromos), extras); resetHistory(); S.dirty = false; $('#dirty').textContent = ''; refreshAll(); toast(`Cargado: ${S.album.pages.length} páginas, ${S.cromos.stickers.length} cromos`);
+}
+async function loadFromSite() {
+  const b = S.cfg.baseUrl.replace(/\/+$/, ''); if (!b) return toast('Escribe la URL del sitio en Más');
+  try { const got = {}; for (const k of ['album', 'cromos', 'sobres', 'tienda', 'recompensas']) { const r = await fetch(`${b}/data/${k}.json`, { cache: 'no-cache' }); if (r.ok) got[k] = await r.json(); else if (k === 'album' || k === 'cromos') throw new Error(`${k}.json: HTTP ${r.status}`); } applyLoaded(got); }
+  catch (e) { toast('No se pudo cargar: ' + e.message); }
+}
+async function loadFromGitHub() {
+  if (!GH.ready()) return toast('Completa usuario, repositorio y token en Más');
+  try { const got = {}; for (const k of ['album', 'cromos', 'sobres', 'tienda', 'recompensas']) { const t = await GH.readFile(`data/${k}.json`); if (t) got[k] = JSON.parse(t); else if (k === 'album' || k === 'cromos') throw new Error(`No existe data/${k}.json en el repositorio`); } applyLoaded(got); }
+  catch (e) { toast('GitHub: ' + e.message, 5000); }
+}
+function openDialog() {
+  const body = h('div', {}, h('div', { class: 'card' }, h('b', {}, 'Desde archivos'), h('div', { class: 'muted' }, 'Elige album.json, cromos.json (y opcionalmente sobres, tienda, recompensas).'), h('button', { class: 'b pri', onclick: async () => { const f = await pickFiles('.json,application/json', true); if (f.length) { await openJsonFiles(f); closeD(); } } }, 'Elegir archivos JSON')),
+    h('div', { class: 'card' }, h('b', {}, 'Desde tu sitio publicado'), h('div', { class: 'muted' }, S.cfg.baseUrl || 'Configura la URL en la pestaña Más'), h('button', { class: 'b', onclick: async () => { await loadFromSite(); closeD(); } }, 'Cargar desde la URL del sitio')),
+    h('div', { class: 'card' }, h('b', {}, 'Desde GitHub (con token)'), h('div', { class: 'muted' }, GH.ready() ? `${S.cfg.owner}/${S.cfg.repo}@${S.cfg.branch}` : 'Configura usuario, repo y token en la pestaña Más'), h('button', { class: 'b', disabled: !GH.ready(), onclick: async () => { await loadFromGitHub(); closeD(); } }, 'Cargar desde GitHub')),
+    h('div', { class: 'card' }, h('b', {}, 'Borrador guardado'), h('button', { class: 'b', onclick: async () => { if (await loadDraft()) { resetHistory(); refreshAll(); toast('Borrador recuperado'); closeD(); } else toast('No hay borrador'); } }, 'Recuperar borrador')));
+  var closeD = modal('Abrir proyecto', body, { foot: [{ label: 'Cerrar' }] });
+}
+async function newProject() {
+  if (S.dirty && !(await confirmBox('Hay cambios sin publicar. ¿Empezar un proyecto nuevo y descartarlos?', 'Descartar'))) return;
+  const t = templateProject(); S.assets.clear(); adopt(t.album, t.cromos, { sobres: null, tienda: null, recompensas: null }); resetHistory(); S.dirty = false; $('#dirty').textContent = ''; refreshAll();
+}
+
+/* =====================  VALIDACIÓN  ===================== */
+function validate() {
+  const out = []; const E = (msg, go) => out.push({ lvl: 'err', msg, go }), W = (msg, go) => out.push({ lvl: 'warn', msg, go });
+  const ids = new Set(), dups = new Set(); S.album.pages.forEach((p) => (ids.has(p.pageId) ? dups.add(p.pageId) : ids.add(p.pageId))); dups.forEach((d) => E(`pageId repetido: ${d}`));
+  const sIds = new Set(); S.cromos.stickers.forEach((s) => { if (sIds.has(s.stickerId)) E(`stickerId repetido: ${s.stickerId}`); sIds.add(s.stickerId); });
+  const secIds = new Set(S.album.sections.map((s) => s.sectionId)); const use = new Map();
+  for (const p of S.album.pages) {
+    const go = () => { S.pageId = p.pageId; S.sel = []; refreshAll(); };
+    if (!secIds.has(p.sectionId)) E(`«${p.title}»: sección inexistente (${p.sectionId})`, go);
+    if (p.requiresSectionId && !secIds.has(p.requiresSectionId)) E(`«${p.title}»: requiresSectionId inexistente`, go);
+    for (const l of p.layers) {
+      const gl = () => { S.pageId = p.pageId; S.sel = [l._uid]; refreshAll(); };
+      if (l.type === 'slot') { if (!l.sticker) W(`«${p.title}»: casilla sin cromo`, gl); else if (!stickerById(l.sticker)) E(`«${p.title}»: el cromo ${l.sticker} no existe`, gl); else { (use.get(l.sticker) || use.set(l.sticker, []).get(l.sticker)).push(p.title); } }
+      else if (l.type === 'puzzle') { const z = puzzleById(l.puzzleId); if (!z) E(`«${p.title}»: foto ${l.puzzleId || '(sin elegir)'} no existe`, gl); else { z.stickerIds?.forEach((i) => (use.get(i) || use.set(i, []).get(i)).push(p.title)); const ar = num(z.aspect, 1), pr = (num(l.w) * aspect()) / num(l.h, 1); if (Math.abs(pr - ar) / ar > 0.04) W(`«${p.title}»: la foto ${z.puzzleId} se ve deformada (proporción ${round(pr, 2)} vs ${round(ar, 2)})`, gl); } }
+      else if (l.type === 'audio' && !l.src) E(`«${p.title}»: audio sin archivo`, gl);
+      else if (l.type === 'image' && !l.src) W(`«${p.title}»: imagen sin archivo`, gl);
+      else if (l.type === 'text' && !l.text) W(`«${p.title}»: texto vacío`, gl);
+      if (num(l.w) <= 0 || (l.type !== 'text' && num(l.h) <= 0)) E(`«${p.title}»: capa con tamaño 0`, gl);
+    }
+  }
+  for (const [id, pages] of use) if (pages.length > 1) W(`El cromo ${id} está en varias casillas (${[...new Set(pages)].join(', ')})`);
+  const unplaced = S.cromos.stickers.filter((s) => !use.has(s.stickerId)); if (unplaced.length) W(`${unplaced.length} cromo(s) sin casilla en ninguna página (no se podrán pegar): ${unplaced.slice(0, 4).map((s) => s.stickerId).join(', ')}${unplaced.length > 4 ? '…' : ''}`);
+  const nums = new Map(); S.cromos.stickers.forEach((s) => nums.set(s.number, (nums.get(s.number) || 0) + 1)); [...nums].filter(([, c]) => c > 1).slice(0, 3).forEach(([n]) => W(`Número de colección repetido: ${n}`));
+  const paths = collectPaths(); for (const p of paths) if (!S.assets.has(p) && !S.cfg.baseUrl) { W('Hay imágenes del repositorio sin vista previa: configura la URL del sitio en Más'); break; }
+  return out;
+}
+function updateBadge() { const v = validate(); const e = v.filter((x) => x.lvl === 'err').length; $('#vcount').textContent = v.length; $('#vcount').style.background = e ? '#7a1d3a' : v.length ? '#6b5320' : ''; }
+function validationDialog() {
+  const v = validate(); let close; const list = h('div', {}, v.length ? v.map((x) => h('div', { class: 'issue', onclick: () => { close(); x.go && x.go(); } }, h('span', { class: x.lvl === 'err' ? 'err' : 'warn' }, x.lvl === 'err' ? '✖' : '⚠'), h('span', {}, x.msg))) : h('div', { class: 'ok' }, '✔ Sin problemas detectados'));
+  close = modal('Revisión del proyecto', list, { foot: [{ label: 'Cerrar' }] });
+}
+
+/* =====================  GUARDAR / PUBLICAR  ===================== */
+async function exportDialog() {
+  const v = validate(), errs = v.filter((x) => x.lvl === 'err').length; const out = buildOutputs({ bump: false });
+  const bump = h('input', { type: 'checkbox', checked: true }); const log = h('div', { class: 'muted' });
+  const body = h('div', {}, h('div', { class: 'card' }, `Se guardarán ${out.files.length} JSON (${out.files.map((f) => f.path.split('/')[1]).join(', ')}) y ${out.assets.length} archivo(s) nuevo(s) de assets/.`, errs ? h('div', { class: 'err' }, `⚠ Hay ${errs} error(es) en la revisión.`) : null),
+    h('label', {}, bump, ' Subir la «revision» (el álbum detecta el cambio y avisa «Contenido actualizado»)'), h('div', { class: 'row wrap', style: { marginTop: '8px' } },
+      h('button', { class: 'b pri', onclick: async () => { if (errs && !(await confirmBox('Hay errores. ¿Descargar de todos modos?'))) return; await doExport('zip', bump.checked); } }, 'Descargar ZIP (con imágenes y audios)'),
+      h('button', { class: 'b', onclick: async () => { if (errs && !(await confirmBox('Hay errores. ¿Descargar de todos modos?'))) return; await doExport('json', bump.checked); } }, 'Solo los JSON'),
+      h('button', { class: 'b pri', disabled: !GH.ready(), onclick: async () => { if (errs && !(await confirmBox('Hay errores. ¿Publicar de todos modos?'))) return; await doExport('gh', bump.checked, log); } }, 'Publicar en GitHub')),
+    !GH.ready() ? h('div', { class: 'muted' }, 'Para publicar directo, completa usuario, repo y token en la pestaña Más.') : h('div', { class: 'muted' }, `Destino: ${S.cfg.owner}/${S.cfg.repo}@${S.cfg.branch}${S.cfg.prefix ? ' /' + S.cfg.prefix : ''} — un solo commit con todo.`), log,
+    h('div', { class: 'muted', style: { marginTop: '8px' } }, 'Con el ZIP: descomprímelo y sube su contenido al repositorio respetando las carpetas data/ y assets/ (GitHub → Add file → Upload files).'));
+  modal('Guardar / Publicar', body, { foot: [{ label: 'Cerrar' }] });
+}
+async function doExport(mode, bump, log) {
+  const out = buildOutputs({ bump });
+  if (mode === 'zip') { await exportZipOut(out); return; }
+  if (mode === 'json') { for (const f of out.files) download(f.path.split('/')[1], new Blob([f.text], { type: 'application/json' })); commitRevisionFrom(out); toast('JSON descargados'); return; }
+  try {
+    log.textContent = 'Comprobando el repositorio…'; const remote = await GH.readFile('data/album.json');
+    if (remote) { const rv = String(JSON.parse(remote).revision); if (S.base.revision.album != null && rv !== String(S.base.revision.album)) { if (!(await confirmBox(`En GitHub la revisión es «${rv}» y tú partiste de «${S.base.revision.album}». Alguien (o tú en otro lugar) cambió el álbum. ¿Sobrescribir de todos modos?`, 'Sobrescribir'))) { log.textContent = ''; return; } } }
+    const files = [...out.files, ...out.assets.map((a) => ({ path: a.path, blob: a.blob }))];
+    const sha = await GH.publish(files, `Editor: actualización del álbum (${new Date().toLocaleString('es-PE')})`, (m) => (log.textContent = m));
+    commitRevisionFrom(out); S.base.revision = { album: out.album.revision, cromos: out.cromos.revision }; log.textContent = ''; log.className = 'ok'; log.textContent = `✔ Publicado (commit ${sha.slice(0, 7)}). GitHub Pages tarda 1–2 minutos en reflejarlo.`;
+  } catch (e) { log.className = 'err'; log.textContent = 'Error: ' + e.message; }
+}
+async function exportZipOut(out) {
+  const list = out.files.map((f) => ({ path: f.path, data: enc.encode(f.text) })); for (const a of out.assets) list.push({ path: a.path, data: new Uint8Array(await a.blob.arrayBuffer()) });
+  download(`album-cambios-${new Date().toISOString().slice(0, 10)}.zip`, makeZip(list)); commitRevisionFrom(out); toast(`ZIP listo: ${out.files.length} JSON + ${out.assets.length} archivos`);
+}
+
+/* =====================  INICIO  ===================== */
+function bindUI() {
+  $('#bOpen').onclick = openDialog; $('#bNew').onclick = newProject; $('#bUndo').onclick = undo; $('#bRedo').onclick = redo; $('#bExport').onclick = exportDialog; $('#bVal').onclick = validationDialog;
+  $('#aText').onclick = () => textDialog(null); $('#aImg').onclick = async () => { const p = await pickAsset('image', 'decoraciones'); if (p) addImageLayer(p); };
+  $('#aSlot').onclick = async () => { const r = await stickerPicker(true); if (r?.length) addSlots(r); }; $('#aPuz').onclick = puzzleDialog; $('#aAud').onclick = async () => { const p = await pickAsset('audio', 'audio'); if (p) addAudio(p); };
+  $('#aDeco').onclick = () => { S.tab = 'assets'; renderLeft(); if (matchMedia('(max-width:1060px)').matches) toggleDrawer('#left', true); };
+  $('#zoom').oninput = (e) => setZoom(num(e.target.value, 1)); $('#zfit').onclick = () => setZoom(1);
+  $('#snap').onchange = (e) => (S.snap = e.target.checked); $('#grid').onchange = (e) => { S.grid = e.target.checked; renderStage(); }; $('#ghost').onchange = (e) => { S.ghost = e.target.value; renderStage(); };
+  $('#dl').onclick = () => toggleDrawer('#left'); $('#dr').onclick = () => toggleDrawer('#right'); $('#cl').onclick = closeDrawers; $('#cr').onclick = closeDrawers; $('#scrim').onclick = closeDrawers;
+  window.addEventListener('resize', () => renderStage());
+  window.addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+  const vp = $('#viewport'); ['dragover', 'dragenter'].forEach((ev) => vp.addEventListener(ev, (e) => { e.preventDefault(); }));
+  vp.addEventListener('drop', async (e) => { e.preventDefault(); if (e.dataTransfer?.files?.length) await handleFiles([...e.dataTransfer.files], S.upFolder || 'decoraciones'); });
+  $('#lpane').addEventListener('dragover', (e) => e.preventDefault()); $('#lpane').addEventListener('drop', async (e) => { e.preventDefault(); if (e.dataTransfer?.files?.length) await handleFiles([...e.dataTransfer.files], S.upFolder || 'decoraciones'); });
+  const sbar = $('#status'); setInterval(() => { const l = selLayers()[0]; sbar.textContent = `${S.album.pages.length} páginas · ${S.cromos.stickers.length} cromos · revisión álbum ${S.album.revision}${l && S.sel.length === 1 ? ` · ${l.type}: x ${l.x} y ${l.y} w ${l.w}${l.h != null ? ' h ' + l.h : ''} r ${l.r || 0}°` : ''}`; }, 400);
+}
+(async function init() {
+  cfgLoad(); bindUI(); try { await loadFonts(); } catch {}
+  const t = templateProject(); adopt(t.album, t.cromos); resetHistory();
+  let hasDraft = false; try { hasDraft = !!(await idb.get('draft')); } catch {}
+  refreshAll();
+  if (hasDraft) { const d = await idb.get('draft'); if (d && (d.album.pages.length > 1 || d.cromos.stickers.length || d.album.pages[0]?.layers?.length) && (await confirmBox(`Hay un borrador guardado (${new Date(d.at).toLocaleString('es-PE')}). ¿Recuperarlo?`, 'Recuperar'))) { await loadDraft(); resetHistory(); refreshAll(); } }
+  window.__S = S;
+})();
+</script>
+</body>
+</html>
