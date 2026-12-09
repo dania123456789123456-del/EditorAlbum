@@ -235,7 +235,15 @@ const askText = (title, label, val = '') => new Promise((res) => {
 const confirmBox = (text, ok = 'Aceptar') => new Promise((res) => modal('Confirmar', h('p', {}, text), { foot: [{ label: 'Cancelar', fn: () => res(false) }, { label: ok, cls: 'pri', fn: () => res(true) }] }));
 function download(name, blob) { const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800); }
 function loadImageEl(url) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('No se pudo leer la imagen')); i.src = url; }); }
-const blobToB64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = rej; r.readAsDataURL(blob); });
+const blobToB64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('lectura fallida' + (r.error ? ' (' + (r.error.name || r.error.message) + ')' : ''))); r.readAsDataURL(blob); });
+const errMsg = (e) => (e && (e.message || e.name)) || (typeof e === 'string' ? e : 'error desconocido (' + Object.prototype.toString.call(e) + ')');
+const fmtSize = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+/* Comprueba que cada archivo nuevo se puede leer; devuelve la lista con estado */
+async function checkAssets(assets) {
+  const res = [];
+  for (const a of assets) { let ok = true, err = ''; try { await a.blob.slice(0, 1024).arrayBuffer(); if (a.blob.size) await blobToB64(a.blob.slice(Math.max(0, a.blob.size - 64))); } catch (e) { ok = false; err = errMsg(e); } res.push({ path: a.path, size: a.blob.size || 0, ok, err }); }
+  return res;
+}
 
 /* =====================  ESTADO  ===================== */
 const FOLDERS = ['decoraciones', 'cromos', 'fondos', 'fotos', 'integrantes', 'portadas', 'albumes', 'tours', 'personajes', 'sobres', 'especiales', 'audio'];
@@ -437,7 +445,7 @@ const GH = {
     const tree = []; let i = 0;
     for (const f of files) {
       progress && progress(`Subiendo ${++i}/${files.length}: ${f.path}`);
-      const content = f.text != null ? btoa(unescape(encodeURIComponent(f.text))) : await blobToB64(f.blob);
+      let content; try { content = f.text != null ? btoa(unescape(encodeURIComponent(f.text))) : await blobToB64(f.blob); } catch (e) { throw new Error(`No se pudo leer «${f.path}»${f.blob ? ' (' + fmtSize(f.blob.size) + ')' : ''}: ${errMsg(e)}. Vuelve a subir esa imagen/audio y publica otra vez.`); }
       const b = await this.req('POST', 'git/blobs', { content, encoding: 'base64' });
       tree.push({ path: this.prefix() + f.path, mode: '100644', type: 'blob', sha: b.sha });
     }
@@ -1334,6 +1342,7 @@ async function exportDialog() {
     h('label', {}, bump, ' Subir la «revision» (el álbum detecta el cambio y avisa «Contenido actualizado»)'), h('div', { class: 'row wrap', style: { marginTop: '8px' } },
       h('button', { class: 'b pri', onclick: async () => { if (errs && !(await confirmBox('Hay errores. ¿Descargar de todos modos?'))) return; await doExport('zip', bump.checked); } }, 'Descargar ZIP (con imágenes y audios)'),
       h('button', { class: 'b', onclick: async () => { if (errs && !(await confirmBox('Hay errores. ¿Descargar de todos modos?'))) return; await doExport('json', bump.checked); } }, 'Solo los JSON'),
+      h('button', { class: 'b', onclick: async () => { log.className = 'muted'; log.textContent = 'Revisando…'; const r = await checkAssets(buildOutputs({ bump: false }).assets); log.className = ''; log.replaceChildren(...(r.length ? r.map((x) => h('div', { class: x.ok ? 'ok' : 'err' }, `${x.ok ? '✔' : '✖'} ${x.path} · ${fmtSize(x.size)}${x.ok ? '' : ' · ' + x.err}`)) : [h('div', { class: 'muted' }, 'No hay archivos nuevos que subir.')])); } }, 'Ver archivos a subir'),
       h('button', { class: 'b pri', disabled: !GH.ready(), onclick: async () => { if (errs && !(await confirmBox('Hay errores. ¿Publicar de todos modos?'))) return; await doExport('gh', bump.checked, log); } }, 'Publicar en GitHub')),
     !GH.ready() ? h('div', { class: 'muted' }, 'Para publicar directo, completa usuario, repo y token en la pestaña Más.') : h('div', { class: 'muted' }, `Destino: ${S.cfg.owner}/${S.cfg.repo}@${S.cfg.branch}${S.cfg.prefix ? ' /' + S.cfg.prefix : ''} — un solo commit con todo.`), log,
     h('div', { class: 'muted', style: { marginTop: '8px' } }, 'Con el ZIP: descomprímelo y sube su contenido al repositorio respetando las carpetas data/ y assets/ (GitHub → Add file → Upload files).'));
@@ -1341,7 +1350,9 @@ async function exportDialog() {
 }
 async function doExport(mode, bump, log) {
   const out = buildOutputs({ bump });
-  if (mode === 'zip') { await exportZipOut(out); return; }
+  if (mode !== 'json' && log) { log.className = 'muted'; log.textContent = 'Revisando archivos…'; }
+  if (mode !== 'json') { const bad = (await checkAssets(out.assets)).filter((x) => !x.ok); if (bad.length) { if (log) { log.className = 'err'; log.textContent = 'No se puede continuar. Estos archivos no se pueden leer: ' + bad.map((x) => `${x.path} (${x.err})`).join(' · ') + '. Vuelve a subirlos desde tu dispositivo y reemplázalos en la capa.'; } else toast('Hay archivos ilegibles; usa «Publicar» para ver cuáles', 5000); return; } }
+  if (mode === 'zip') { try { await exportZipOut(out); } catch (e) { console.error(e); toast('No se pudo crear el ZIP: ' + errMsg(e), 6000); } return; }
   if (mode === 'json') { for (const f of out.files) download(f.path.split('/')[1], new Blob([f.text], { type: 'application/json' })); commitRevisionFrom(out); toast('JSON descargados'); return; }
   try {
     log.textContent = 'Comprobando el repositorio…'; const remote = await GH.readFile('data/album.json');
@@ -1349,7 +1360,7 @@ async function doExport(mode, bump, log) {
     const files = [...out.files, ...out.assets.map((a) => ({ path: a.path, blob: a.blob }))];
     const sha = await GH.publish(files, `Editor: actualización del álbum (${new Date().toLocaleString('es-PE')})`, (m) => (log.textContent = m));
     commitRevisionFrom(out); S.base.revision = { album: out.album.revision, cromos: out.cromos.revision }; log.textContent = ''; log.className = 'ok'; log.textContent = `✔ Publicado (commit ${sha.slice(0, 7)}). GitHub Pages tarda 1–2 minutos en reflejarlo.`;
-  } catch (e) { log.className = 'err'; log.textContent = 'Error: ' + e.message; }
+  } catch (e) { console.error('Publicar:', e); log.className = 'err'; log.textContent = 'Error: ' + errMsg(e); }
 }
 async function exportZipOut(out) {
   const list = out.files.map((f) => ({ path: f.path, data: enc.encode(f.text) })); for (const a of out.assets) list.push({ path: a.path, data: new Uint8Array(await a.blob.arrayBuffer()) });
