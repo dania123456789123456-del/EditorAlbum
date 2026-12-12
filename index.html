@@ -128,6 +128,19 @@ pre.code{background:#0d0720;border:1px solid var(--line);border-radius:8px;paddi
   #tb{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
   #tb .grp{flex:none}
 }
+.ly-slot .sl.v-sin,.ly-slot .sl.v-disp{background:#ffffffb8}
+.ly-slot .sl img.eimg{object-fit:fill}
+.ly-slot .pn{position:absolute;left:.9cqw;top:.9cqw;background:#3a1c78;color:#fff;font-size:2.3cqw;padding:.2cqw 1.1cqw;border-radius:1.2cqw;z-index:2;font-weight:700;line-height:1.3}
+.ly-slot .pr{position:absolute;right:.9cqw;bottom:.9cqw;background:#3a1c78;color:#fff;font-size:2.1cqw;padding:.2cqw 1.1cqw;border-radius:1.2cqw;z-index:2;font-weight:600;text-transform:uppercase;line-height:1.3}
+.ly-slot .tag{left:auto;right:.8cqw;top:.6cqw}
+.ly-slot .sl.v-disp{box-shadow:0 0 1.4cqw .5cqw #f2c46dcc,inset 0 0 0 .5cqw #f2c46d;animation:glowE 1.8s ease-in-out infinite}
+@keyframes glowE{50%{box-shadow:0 0 2.6cqw 1cqw #f2c46d,inset 0 0 0 .5cqw #fff3c4}}
+.gd{position:absolute;inset:0;pointer-events:none;z-index:9000}
+.gd i{position:absolute;border:.35cqw solid #e8c26a;opacity:.9}.gd i.m{border-width:.6cqw;opacity:.8}.gd i.sz{border:.3cqw dashed #ff4fd8;opacity:.85}
+.gd b{position:absolute;left:0;right:0;top:11cqw;text-align:center;font:600 2.2cqw system-ui;color:#ff9be8}
+.gd .st{position:absolute;color:#e8c26a;font-size:5cqw;line-height:1}
+.gd .tl{left:4.6cqw;top:4.6cqw;transform:translate(-50%,-50%)}.gd .tr{right:4.6cqw;top:4.6cqw;transform:translate(50%,-50%)}.gd .bl{left:4.6cqw;bottom:4.6cqw;transform:translate(-50%,50%)}.gd .br{right:4.6cqw;bottom:4.6cqw;transform:translate(50%,50%)}
+.issue .b{margin-left:auto;flex:none}
 </style>
 </head>
 <body>
@@ -173,7 +186,7 @@ pre.code{background:#0d0720;border:1px solid var(--line);border-radius:8px;paddi
       <button class="b sm" id="zfit">Ajustar</button>
       <label><input type="checkbox" id="snap" checked> Imán</label>
       <label><input type="checkbox" id="grid"> Cuadrícula</label>
-      <label title="Ver las casillas vacías sin la imagen del cromo, como las verá ella al principio"><input type="checkbox" id="traces"> Rastros</label>
+      <label title="Cómo se ve cada casilla en el álbum">Casilla <select id="slotview"><option value="pegado">pegada (con imagen)</option><option value="sin">sin el cromo</option><option value="disp">con cromo por pegar</option></select></label>
       <label>Vecina <select id="ghost"><option value="none">ninguna</option><option value="prev">anterior (izq.)</option><option value="next">siguiente (der.)</option></select></label>
       <span class="grow"></span><span id="pginfo"></span>
     </div>
@@ -252,6 +265,7 @@ const FINISHES = ['', 'holografico', 'metalizado', 'brillante', 'limitada', 'ani
 const SYS_FONTS = ['Georgia', 'Times New Roman', 'Arial', 'Verdana', 'Trebuchet MS', 'Courier New', 'serif', 'sans-serif', 'cursive'];
 
 const S = {
+  slotView: 'pegado', guides: false,
   album: null, cromos: null, extras: { sobres: null, tienda: null, recompensas: null },
   assets: new Map(),            // ruta -> {blob, url, mime}
   fonts: [],                    // {id,name,family,blob}
@@ -282,11 +296,12 @@ function adopt(album, cromos, extras) {
   S.album.album = S.album.album || {}; S.album.sections = S.album.sections || []; S.album.members = S.album.members || []; S.album.pages = S.album.pages || [];
   S.cromos.stickers = S.cromos.stickers || []; S.cromos.puzzles = S.cromos.puzzles || [];
   S.album.pages.forEach((p) => { p.layers = p.layers || []; p.background = p.background || { type: 'color', color: '#ffffff' }; p.layers.forEach((l) => { if (!l._uid) l._uid = uid(); }); });
+  (S.album.album.backCoverLayers || []).forEach((l) => { if (!l._uid) l._uid = uid(); });
   if (!S.album.album.pageAspect) S.album.album.pageAspect = 0.75;
   S.pageId = S.album.pages[0]?.pageId || null; S.sel = [];
   S.base.revision = { album: album.revision, cromos: cromos.revision };
 }
-const curPage = () => S.album.pages.find((p) => p.pageId === S.pageId) || null;
+const curPage = () => (S.pageId === BACK_ID ? backPage() : (S.album.pages.find((p) => p.pageId === S.pageId) || null));
 const aspect = () => num(S.album.album.pageAspect, 0.75) || 0.75;
 const stickerById = (id) => S.cromos.stickers.find((s) => s.stickerId === id);
 const puzzleById = (id) => S.cromos.puzzles.find((p) => p.puzzleId === id);
@@ -376,7 +391,7 @@ async function stageFile(file, folder, opts = {}) {
   S.assets.set(path, { blob, mime: blob.type || file.type, url: URL.createObjectURL(blob) });
   markDirty(); return path;
 }
-function stageBlob(path, blob) { const old = S.assets.get(path); if (old) URL.revokeObjectURL(old.url); S.assets.set(path, { blob, mime: blob.type, url: URL.createObjectURL(blob) }); markDirty(); }
+function stageBlob(path, blob) { ASPECT.delete(path); const old = S.assets.get(path); if (old) URL.revokeObjectURL(old.url); S.assets.set(path, { blob, mime: blob.type, url: URL.createObjectURL(blob) }); markDirty(); }
 const pickFiles = (accept, multiple = false) => new Promise((res) => { const i = $('#fileAny'); i.value = ''; i.accept = accept; i.multiple = multiple; i.onchange = () => res([...i.files]); i.click(); });
 
 /* =====================  ZIP mínimo (sin compresión)  ===================== */
@@ -402,6 +417,7 @@ function bumpRev(r) { return /^\d+$/.test(String(r || '')) ? String(parseInt(r, 
 function cleanClone(o) { return JSON.parse(JSON.stringify(o, (k, v) => (k === '_uid' ? undefined : v))); }
 function buildOutputs({ bump = true } = {}) {
   const album = cleanClone(S.album), cromos = cleanClone(S.cromos);
+  if (album.album) { if (Array.isArray(album.album.backCoverLayers) && !album.album.backCoverLayers.length) delete album.album.backCoverLayers; if (album.album.backCoverImage === '') delete album.album.backCoverImage; }
   album.schemaVersion = album.schemaVersion || 1; cromos.schemaVersion = cromos.schemaVersion || 1;
   if (bump) { album.revision = bumpRev(album.revision); cromos.revision = bumpRev(cromos.revision); }
   const files = [{ path: 'data/album.json', text: JSON.stringify(album, null, 2) }, { path: 'data/cromos.json', text: JSON.stringify(cromos, null, 2) }];
@@ -511,12 +527,16 @@ function fillLayer(el, l) {
     if (u) { const im = h('img', { class: 'im', src: u, draggable: 'false', alt: '' }); if (l.flipX || l.flipY) im.style.transform = `scale(${l.flipX ? -1 : 1},${l.flipY ? -1 : 1})`; el.append(im); }
     else el.append(h('div', { class: 'miss' }, l.src ? 'Sin vista previa\n' + l.src.split('/').pop() : 'Imagen sin elegir'));
   } else if (l.type === 'slot') {
-    const st = stickerById(l.sticker); const sl = h('div', { class: 'sl' });
+    const view = S.slotView || 'pegado'; const st = stickerById(l.sticker); const sl = h('div', { class: 'sl v-' + view });
     sl.style.borderRadius = radiusCss(l);
-    const u = !S.traces && st && assetUrl(st.image);
-    if (u) sl.append(h('img', { src: u, draggable: 'false', alt: '' }));
-    sl.append(h('span', { class: 'sn' }, st ? String(st.number ?? '').padStart(3, '0') : '?'), h('span', { class: 'sm' }, st ? st.name : (l.sticker ? l.sticker + ' (no existe)' : 'Sin cromo')));
-    if (l.emptySrc && assetUrl(l.emptySrc)) sl.style.background = `url("${assetUrl(l.emptySrc)}") center/cover`;
+    const n3 = st ? String(st.number ?? '').padStart(3, '0') : '?'; const imgU = st && assetUrl(st.image), emU = l.emptySrc && assetUrl(l.emptySrc);
+    if (view === 'pegado') {
+      if (imgU) sl.append(h('img', { src: imgU, draggable: 'false', alt: '' }));
+      else sl.append(h('span', { class: 'sn' }, n3), h('span', { class: 'sm' }, st ? st.name : (l.sticker ? l.sticker + ' (no existe)' : 'Sin cromo')));
+    } else {
+      if (emU) sl.append(h('img', { class: 'eimg', src: emU, draggable: 'false', alt: '' })); else sl.append(h('span', { class: 'sn' }, '✦'));
+      sl.append(h('span', { class: 'pn' }, 'N° ' + n3), h('span', { class: 'pr' }, st ? (RAR_LABEL[st.rarity] || st.rarity) : ''));
+    }
     el.append(sl, h('span', { class: 'tag' }, 'casilla'));
   } else if (l.type === 'puzzle') {
     const pz = puzzleById(l.puzzleId); const d = h('div', { class: 'pz' }); const u = pz && assetUrl(pz.image); if (u) d.style.backgroundImage = `url("${u}")`;
@@ -532,6 +552,7 @@ function fillLayer(el, l) {
 function buildPageEl(page, interactive) {
   const pg = h('div', { class: 'pg', style: { aspectRatio: String(aspect()) } }); pageBgStyle(page, pg);
   [...page.layers].sort((a, b) => num(a.z) - num(b.z)).forEach((l) => pg.append(buildLayerEl(l, page)));
+  if (page.isBack && S.guides && interactive) pg.append(guideEl());
   if (interactive && S.grid) pg.append(h('div', { class: 'gridl' }));
   return pg;
 }
@@ -539,7 +560,7 @@ let stage = { W: 0, H: 0 };
 function renderStage() {
   const spread = $('#spread'); spread.replaceChildren();
   const page = curPage(); if (!page) { spread.append(h('div', { class: 'muted' }, 'No hay páginas. Crea una en la pestaña Páginas.')); return; }
-  const idx = S.album.pages.indexOf(page); const ghostPage = S.ghost === 'prev' ? S.album.pages[idx - 1] : S.ghost === 'next' ? S.album.pages[idx + 1] : null;
+  const idx = page.isBack ? S.album.pages.length : S.album.pages.indexOf(page); const ghostPage = S.ghost === 'prev' ? S.album.pages[idx - 1] : S.ghost === 'next' ? S.album.pages[idx + 1] : null;
   const vp = $('#viewport'); const cnt = ghostPage ? 2 : 1;
   const availW = vp.clientWidth - 52, availH = vp.clientHeight - 52;
   const w = Math.max(160, Math.min(availW / cnt, availH * aspect()) * S.zoom);
@@ -551,7 +572,7 @@ function renderStage() {
   main.append(h('div', { class: 'ov', id: 'ov' }));
   stage = { W: w, H: w / aspect() };
   $('#zl').textContent = Math.round(S.zoom * 100) + '%';
-  $('#pginfo').textContent = `${page.title || page.pageId} · ${S.album.pages.indexOf(page) + 1}/${S.album.pages.length}`;
+  $('#pginfo').textContent = page.isBack ? 'Contraportada' : `${page.title || page.pageId} · ${S.album.pages.indexOf(page) + 1}/${S.album.pages.length}`;
   drawOverlay();
 }
 const layerEl = (u) => $(`#main .ly[data-uid="${u}"]`);
@@ -644,6 +665,7 @@ function setZoom(z) { S.zoom = clamp(z, 0.4, 2.5); $('#zoom').value = S.zoom; re
 /* =====================  OPERACIONES DE CAPAS  ===================== */
 function addLayer(l, { select = true } = {}) {
   const page = curPage(); if (!page) { toast('Primero crea una página'); return null; }
+  if (page.isBack && !BACK_TYPES.includes(l.type)) { toast('La contraportada solo admite capas de imagen, texto y audio'); return null; }
   l._uid = uid(); l.z = MAX_Z() + 1; l.opacity = l.opacity ?? 1; l.r = l.r ?? 0; page.layers.push(l);
   if (select) S.sel = [l._uid]; closeDrawers(); commit(); return l;
 }
@@ -654,7 +676,7 @@ function duplicateSel() {
   S.sel = out; commit(); if (ls.some((l) => l.type === 'slot')) toast('Las casillas duplicadas quedaron sin cromo: elige uno para cada una');
 }
 function copySel() { S.clip = selLayers().map((l) => { const c = clone(l); delete c._uid; return c; }); if (S.clip.length) toast(`Copiado: ${S.clip.length} capa(s)`); }
-function pasteClip() { const p = curPage(); if (!p || !S.clip.length) return; const out = []; for (const c0 of S.clip) { const c = clone(c0); c._uid = uid(); c.x = round(num(c.x) + 2); c.y = round(num(c.y) + 2); c.z = MAX_Z() + 1 + out.length; if (c.type === 'slot') c.sticker = ''; p.layers.push(c); out.push(c._uid); } S.sel = out; commit(); }
+function pasteClip() { const p = curPage(); if (!p || !S.clip.length) return; const out = []; for (const c0 of S.clip) { if (p.isBack && !BACK_TYPES.includes(c0.type)) continue; const c = clone(c0); c._uid = uid(); c.x = round(num(c.x) + 2); c.y = round(num(c.y) + 2); c.z = MAX_Z() + 1 + out.length; if (c.type === 'slot') c.sticker = ''; p.layers.push(c); out.push(c._uid); } S.sel = out; commit(); }
 function reorderZ(dir) {
   const p = curPage(); const ls = [...p.layers].sort((a, b) => num(a.z) - num(b.z)); const set = new Set(S.sel);
   if (dir === 'front') { const keep = ls.filter((l) => !set.has(l._uid)), mv = ls.filter((l) => set.has(l._uid)); ls.length = 0; ls.push(...keep, ...mv); }
@@ -714,7 +736,7 @@ function uniquePageId(base) { let id = slug(base) || 'pagina', n = 2; const ids 
 async function addPage(sectionId) {
   const title = await askText('Nueva página', 'Título de la página', 'Página nueva'); if (!title) return;
   const p = { pageId: uniquePageId(title), sectionId: sectionId || S.album.sections[0]?.sectionId || '', title, background: { type: 'color', color: '#f3ecff' }, layers: [] };
-  const cur = curPage(); const at = cur ? S.album.pages.indexOf(cur) + 1 : S.album.pages.length; S.album.pages.splice(at, 0, p); S.pageId = p.pageId; S.sel = []; commit();
+  const cur = curPage(); const at = cur && !cur.isBack ? S.album.pages.indexOf(cur) + 1 : S.album.pages.length; S.album.pages.splice(at, 0, p); S.pageId = p.pageId; S.sel = []; commit();
 }
 function movePage(p, dir) {
   const arr = S.album.pages; const i = arr.indexOf(p); let j = i + dir;
@@ -743,6 +765,7 @@ function paneePages(pane) {
       h('button', { class: 'ib', title: 'Duplicar', onclick: (e) => { e.stopPropagation(); dupPage(p); } }, '⧉'), h('button', { class: 'ib', title: 'Eliminar', onclick: (e) => { e.stopPropagation(); delPage(p); } }, '🗑')));
     if (!pages.length) pane.append(h('div', { class: 'muted' }, 'Sin páginas'));
   }
+  pane.append(h('div', { class: 'sec-h' }, 'Cubiertas'), h('div', { class: 'item' + (S.pageId === BACK_ID ? ' sel' : ''), onclick: () => { S.pageId = BACK_ID; S.sel = []; refreshAll(); } }, h('span', { class: 't' }, 'Contraportada', h('div', { class: 's' }, `${(S.album.album.backCoverLayers || []).length} capas${S.album.album.backCoverImage ? ' · con imagen' : ''}`))));
 }
 async function addSection() {
   const t = await askText('Nueva sección', 'Título de la sección'); if (!t) return; let id = slug(t), n = 2; const ids = new Set(S.album.sections.map((s) => s.sectionId)); const b = id; while (ids.has(id)) id = b + '-' + n++;
@@ -769,7 +792,7 @@ function paneLayers(pane) {
 /* ---- Cromos ---- */
 let stFilter = '';
 function paneStickers(pane) {
-  pane.append(h('div', { class: 'row wrap' }, h('button', { class: 'b pri', onclick: () => stickerDialog(null) }, '+ Cromo'), h('button', { class: 'b', onclick: bulkDialog }, 'Crear varios'), h('button', { class: 'b', onclick: importStickerImages }, 'Importar imágenes')));
+  pane.append(h('div', { class: 'row wrap' }, h('button', { class: 'b pri', onclick: () => stickerDialog(null) }, '+ Cromo'), h('button', { class: 'b', onclick: bulkDialog }, 'Crear varios'), h('button', { class: 'b', onclick: importStickerImages }, 'Importar imágenes'), h('button', { class: 'b', onclick: async () => { const n = await computeAspects(true); toast(n ? `Proporciones actualizadas: ${n}` : 'Las proporciones ya estaban al día'); renderLeft(); } }, 'Recalcular proporciones')));
   const q = h('input', { type: 'search', placeholder: 'Buscar por nombre, id o número', value: stFilter, oninput: (e) => { stFilter = e.target.value; const pos = e.target.selectionStart; renderLeft(); const i = $('#lpane input[type=search]'); i.focus(); i.setSelectionRange(pos, pos); } }); pane.append(q);
   const placed = placedStickerIds(); const f = stFilter.toLowerCase();
   const list = S.cromos.stickers.filter((s) => !f || (s.name || '').toLowerCase().includes(f) || (s.stickerId || '').toLowerCase().includes(f) || String(s.number).includes(f));
@@ -777,7 +800,7 @@ function paneStickers(pane) {
   for (const s of list.slice(0, 300)) {
     const u = assetUrl(s.image);
     pane.append(h('div', { class: 'item', onclick: () => stickerDialog(s) }, u ? h('img', { class: 'thumb', src: u }) : h('div', { class: 'thumb' }),
-      h('span', { class: 't' }, `${String(s.number ?? '').padStart(3, '0')} · ${s.name}`, h('div', { class: 's' }, `${s.stickerId} · ${s.rarity}${s.puzzleId ? ' · pieza' : ''}`)),
+      h('span', { class: 't' }, `${String(s.number ?? '').padStart(3, '0')} · ${s.name}`, h('div', { class: 's' }, `${s.stickerId} · ${s.rarity}${s.puzzleId ? ' · pieza' : ''}${s.aspect ? ' · ' + round(s.aspect, 2) : ''}`)),
       h('span', { class: placed.has(s.stickerId) ? 'ok' : 'warn', title: placed.has(s.stickerId) ? 'Tiene casilla' : 'Sin casilla en ninguna página' }, placed.has(s.stickerId) ? '✓' : '○'),
       s.puzzleId ? null : h('button', { class: 'ib', title: 'Poner casilla en esta página', onclick: (e) => { e.stopPropagation(); addSlots([s.stickerId]); } }, '＋')));
   }
@@ -799,7 +822,7 @@ function stickerDialog(st) {
     { label: 'Cancelar' },
     { label: 'Guardar', cls: 'pri', fn: () => { o.stickerId = (o.stickerId || '').trim(); if (!o.stickerId || !o.name) { toast('Falta el stickerId o el nombre'); return false; }
       if (isNew && stickerById(o.stickerId)) { toast('Ya existe un cromo con ese stickerId'); return false; }
-      if (isNew) S.cromos.stickers.push(o); else Object.assign(st, o); commit(); } }].filter(Boolean) });
+      if (isNew) S.cromos.stickers.push(o); else Object.assign(st, o); commit(); computeAspects(); } }].filter(Boolean) });
 }
 function bulkDialog() {
   const v = { prefix: 'BTS-NUEVO-', start: 1, count: 6, namePat: 'Cromo {n}', rarity: 'normal', category: '', memberId: '' };
@@ -816,7 +839,7 @@ async function importStickerImages() {
   const prefix = await askText('Importar imágenes como cromos', 'Prefijo del stickerId (ej. BTS-JIN-)', 'BTS-NUEVO-'); if (!prefix) return;
   let k = 1; for (const f of files) { const path = await stageFile(f, 'cromos'); let id; do { id = prefix + String(k++).padStart(3, '0'); } while (stickerById(id));
     S.cromos.stickers.push({ stickerId: id, name: f.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' '), description: '', image: path, category: '', memberId: '', albumId: '', tourId: '', number: nextNumber(), rarity: 'normal', finish: '', available: true }); }
-  commit(); toast(`${files.length} cromos creados`);
+  commit(); computeAspects(); toast(`${files.length} cromos creados`);
 }
 function stickerPicker(multi = false) {
   return new Promise((res) => {
@@ -830,7 +853,7 @@ function stickerPicker(multi = false) {
   });
 }
 function addSlots(ids) {
-  const p = curPage(); if (!p) return toast('Primero crea una página'); if (!ids.length) return;
+  const p = curPage(); if (!p) return toast('Primero crea una página'); if (p.isBack) return toast('La contraportada no admite casillas ni fotos en piezas'); if (!ids.length) return;
   const n = ids.length, cols = n === 1 ? 1 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols); const w = n === 1 ? 34 : Math.min(30, 84 / cols - 2), hh = round(w * 1.1); const gx = (100 - cols * w) / (cols + 1);
   const out = []; ids.forEach((id, i) => { const c = i % cols, r = Math.floor(i / cols); const l = { type: 'slot', sticker: id, x: round(gx + c * (w + gx)), y: round(24 + r * (hh + 3)), w, h: hh, r: 0, shape: 'rect', radius: 3, _uid: uid(), z: MAX_Z() + 1 + i, opacity: 1 }; p.layers.push(l); out.push(l._uid); });
   S.sel = out; commit();
@@ -875,7 +898,7 @@ function paneAlbum(pane) {
   const fld = (k, label, ph = '', asset = null) => { const i = h('input', { type: 'text', value: A[k] ?? '', placeholder: ph, oninput: () => { A[k] = i.value; debCommit(); } }); return h('label', { class: 'f' }, label, asset ? h('div', { class: 'row' }, i, h('button', { class: 'b', onclick: async () => { const p = await pickAsset(asset === 'audio' ? 'audio' : 'image', asset === 'audio' ? 'audio' : 'portadas'); if (p) { A[k] = p; i.value = p; commit(); } } }, '…')) : i); };
   pane.append(h('h3', {}, 'Datos del álbum'), fld('title', 'Título'), fld('subtitle', 'Subtítulo'), fld('collectionName', 'Nombre de la colección'), fld('edition', 'Edición'),
     h('label', { class: 'f' }, 'Proporción de página (ancho/alto)', h('input', { type: 'number', step: '0.01', min: '0.3', max: '2', value: A.pageAspect, onchange: (e) => { A.pageAspect = clamp(num(e.target.value, 0.75), 0.3, 2); commit(); } })),
-    fld('coverImage', 'Imagen de portada', 'assets/portadas/…', 'image'), fld('slotMark', 'Marca de casillas vacías', 'assets/decoraciones/…', 'image'),
+    fld('coverImage', 'Imagen de portada', 'assets/portadas/…', 'image'), h('div', { class: 'row wrap' }, h('button', { class: 'b sm', onclick: () => guideDialog('cover') }, '⬇ Guía de portada')), fld('backCoverImage', 'Imagen de contraportada', 'assets/portadas/…', 'image'), h('div', { class: 'row wrap' }, h('button', { class: 'b sm', onclick: () => { S.pageId = BACK_ID; S.sel = []; refreshAll(); closeDrawers(); } }, '✎ Editar contraportada (capas)'), h('button', { class: 'b sm', onclick: () => guideDialog('back') }, '⬇ Guía de contraportada')), h('div', { class: 'muted' }, 'El título, subtítulo, colección y edición ya no se dibujan sobre la portada: se usan para el título de la pestaña y otros datos. Los textos de la portada y la contraportada van dentro de la imagen (o en las capas de la contraportada).'), fld('slotMark', 'Marca de casillas vacías', 'assets/decoraciones/…', 'image'),
     h('label', { class: 'f' }, 'Mensaje de bienvenida', h('textarea', { oninput: (e) => { A.welcomeMessage = e.target.value; debCommit(); } }, A.welcomeMessage || '')),
     h('label', { class: 'f' }, 'Mensaje al completar', h('textarea', { oninput: (e) => { A.completionMessage = e.target.value; debCommit(); } }, A.completionMessage || '')),
     fld('homeUrl', 'Enlace «Inicio» (vacío = oculto)'), fld('minigamesUrl', 'Enlace «Minijuegos» (vacío = oculto)'), fld('musicUrl', 'Música de fondo (ruta o https)', 'assets/audio/…', 'audio'));
@@ -932,7 +955,7 @@ function fxPanel(l) {
   const sel = h('select', { onchange: () => { if (sel.value === 'normal') delete l.blend; else l.blend = sel.value; refreshLayerEl(l); commit(); } }, ['normal', 'multiply', 'screen', 'overlay', 'soft-light', 'hard-light', 'darken', 'lighten', 'color-dodge', 'color-burn', 'difference', 'luminosity'].map((v) => h('option', { value: v, selected: (l.blend || 'normal') === v }, v)));
   const sc = h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(l.shColor || '') ? l.shColor : '#000000', oninput: () => { l.shColor = sc.value; refreshLayerEl(l); debCommit(); } });
   const reset = h('button', { class: 'b sm', onclick: () => { for (const k of [...Object.keys(FX_DEF), 'shColor', 'blend', 'flipY']) delete l[k]; l.opacity = 1; refreshLayerEl(l); commit(); renderInspector(); } }, 'Restablecer apariencia');
-  return [h('h3', {}, 'Apariencia'),
+  return [h('h3', {}, 'Apariencia'), h('div', { class: 'muted warn' }, 'Los efectos (desenfoque, color, sombra…) solo se ven en el editor: el álbum no los dibuja. En capas de imagen, «Aplicar efectos al archivo» los incorpora a la imagen para que sí salgan.'), l.type === 'image' && hasFx(l) ? h('button', { class: 'b pri', onclick: () => bakeFx(l) }, 'Aplicar efectos al archivo') : null,
     rf('Opacidad (%)', 'opacity', l, 0, 1, 0.01, 1, { pct: true }),
     rf('Desenfoque (% de la página)', 'blur', l, 0, 6, 0.1, 0), rf('Brillo (%)', 'bright', l, 0, 250, 1, 100), rf('Contraste (%)', 'contrast', l, 0, 250, 1, 100),
     rf('Saturación (%)', 'sat', l, 0, 300, 1, 100), rf('Matiz (°)', 'hue', l, -180, 180, 1, 0), rf('Blanco y negro (%)', 'gray', l, 0, 100, 1, 0),
@@ -959,6 +982,7 @@ function renderInspector() {
   const pane = $('#rpane'); const top = pane.scrollTop; pane.replaceChildren(); const p = curPage();
   if (!p) { pane.append(h('div', { class: 'muted' }, 'Crea o abre un proyecto.')); return; }
   const ls = selLayers();
+  if (!ls.length && p.isBack) { backInspector(pane); return; }
   if (!ls.length) {
     pane.append(h('h3', {}, 'Página'), tfp('Título', p, 'title'), h('label', { class: 'f' }, 'pageId (permanente)', h('input', { type: 'text', value: p.pageId, disabled: true })),
       h('label', { class: 'f' }, 'Sección', sectionSelect(p.sectionId, (v) => { p.sectionId = v; commit(); })),
@@ -988,7 +1012,7 @@ function renderInspector() {
     const st = stickerById(l.sticker);
     pane.append(h('div', { class: 'card' }, st ? `${String(st.number).padStart(3, '0')} · ${st.name}` : (l.sticker ? l.sticker + ' (no existe)' : 'Sin cromo asignado'), h('div', { class: 'row' }, h('button', { class: 'b', onclick: async () => { const r = await stickerPicker(false); if (r?.[0]) { l.sticker = r[0]; refreshLayerEl(l); commit(); } } }, 'Elegir cromo'), st && h('button', { class: 'b', onclick: () => { S.tab = 'stickers'; stickerDialog(st); } }, 'Editar cromo'), st && st.image && h('button', { class: 'b', onclick: () => cropStickerForSlot(l) }, '✂ Recortar imagen a esta casilla'))),
       h('label', { class: 'f' }, 'Forma', (() => { const s = h('select', { onchange: () => { l.shape = s.value; refreshLayerEl(l); commit(); } }, ['rect', 'round', 'circle', 'custom'].map((v) => h('option', { value: v, selected: (l.shape || 'rect') === v }, v))); return s; })()),
-      nf('Radio de esquinas (%)', 'radius', l, 0.5, 0, 50), pathField('Imagen del hueco vacío (opcional)', 'emptySrc', l, 'image', 'decoraciones'));
+      nf('Radio de esquinas (%)', 'radius', l, 0.5, 0, 50), pathField('Imagen del hueco vacío (opcional)', 'emptySrc', l, 'image', 'decoraciones'), h('div', { class: 'row wrap' }, h('button', { class: 'b', onclick: () => holeDialog(l) }, 'Crear imagen de hueco…'), l.emptySrc ? h('button', { class: 'b', onclick: () => cropEmptySrc(l) }, '✂ Recortar al tamaño de la casilla') : null), h('div', { class: 'muted' }, `Proporción de la casilla: ${round(frameRatio(l), 3)}. El álbum dibuja encima el número y la rareza.`));
   } else if (l.type === 'puzzle') {
     pane.append(h('label', { class: 'f' }, 'Foto en piezas', (() => { const s = h('select', { onchange: () => { l.puzzleId = s.value; refreshLayerEl(l); commit(); } }, [h('option', { value: '' }, '—'), ...S.cromos.puzzles.map((z) => h('option', { value: z.puzzleId, selected: z.puzzleId === l.puzzleId }, z.puzzleId))]); return s; })()),
       h('button', { class: 'b', onclick: () => { const z = puzzleById(l.puzzleId); if (!z) return; l.h = round(num(l.w) * aspect() / (num(z.aspect, 1) || 1)); refreshLayerEl(l); commit(); renderInspector(); } }, 'Ajustar alto a la proporción de la foto'), h('div', { class: 'muted' }, 'Para no deformar la foto, el ancho/alto debe respetar su proporción.'));
@@ -1001,7 +1025,7 @@ function renderInspector() {
       h('label', { class: 'f' }, 'Forma', (() => { const s = h('select', { onchange: () => { l.shape = s.value; refreshLayerEl(l); commit(); } }, ['circle', 'rect'].map((v) => h('option', { value: v, selected: (l.shape || 'circle') === v }, v))); return s; })()), nf('Radio (si es rect, %)', 'radius', l, 0.5, 0, 50),
       h('label', {}, h('input', { type: 'checkbox', checked: !!l.loop, onchange: (e) => { l.loop = e.target.checked; commit(); } }), ' Repetir (loop)'), nf('Volumen (0–1)', 'volume', l, 0.05, 0, 1), h('button', { class: 'b', onclick: () => previewAudio(l.src) }, '▶ Probar audio'));
   }
-  pane.append(...fxPanel(l));
+  pane.append(...fxPanel(l).filter(Boolean));
   pane.scrollTop = top;
 }
 const tfp = (label, obj, key) => { const i = h('input', { type: 'text', value: obj[key] ?? '', oninput: () => { obj[key] = i.value; debCommit(); } }); return h('label', { class: 'f' }, label, i); };
@@ -1030,12 +1054,12 @@ function trimCanvas(c) {
 function loadForCanvas(url) { return new Promise((res, rej) => { const i = new Image(); if (/^https?:/.test(url)) i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => rej(new Error('No se pudo leer la imagen')); i.src = url; }); }
 const toBlobP = (c, type = 'image/webp', q = 0.92) => new Promise((r) => c.toBlob(r, type, q));
 /** Recorta una imagen a una proporción exacta (ancho/alto). Devuelve {blob,w,h} o null. */
-function cropImage({ url, ratio, ratios, outW = 900, title = 'Recortar imagen', hint = '' }) {
+function cropImage({ url, ratio, ratios, outW = 900, title = 'Recortar imagen', hint = '', mime = 'image/webp' }) {
   return new Promise(async (res) => {
     let img; try { img = await loadForCanvas(url); } catch { toast('No se pudo abrir la imagen para recortarla'); return res(null); }
     const st = { ratio: ratio || img.naturalWidth / img.naturalHeight, zoom: 1, px: 0, py: 0, out: outW };
     const FWmax = Math.min(440, window.innerWidth - 90), FHmax = Math.min(460, window.innerHeight * 0.48);
-    const frame = h('div', { style: { position: 'relative', overflow: 'hidden', background: '#000', margin: '0 auto', touchAction: 'none', cursor: 'grab', outline: '2px solid #a77bf0' } });
+    const frame = h('div', { style: { position: 'relative', overflow: 'hidden', background: 'repeating-conic-gradient(#555 0 25%,#333 0 50%) 0 0/16px 16px', margin: '0 auto', touchAction: 'none', cursor: 'grab', outline: '2px solid #a77bf0' } });
     const im = h('img', { src: img.src, draggable: 'false', style: { position: 'absolute', left: '0', top: '0', maxWidth: 'none', userSelect: 'none', pointerEvents: 'none' } }); frame.append(im);
     let FW = 0, FH = 0, s0 = 1;
     const sc = () => s0 * st.zoom;
@@ -1054,23 +1078,23 @@ function cropImage({ url, ratio, ratios, outW = 900, title = 'Recortar imagen', 
     modal(title, body, { foot: [{ label: 'Cancelar', fn: () => res(null) }, { label: 'Recortar', cls: 'pri', fn: async () => {
       const s = sc(), ow = st.out, oh = Math.max(1, Math.round(st.out / st.ratio)); const c = document.createElement('canvas'); c.width = ow; c.height = oh;
       c.getContext('2d').drawImage(img, -st.px / s, -st.py / s, FW / s, FH / s, 0, 0, ow, oh);
-      try { const blob = await toBlobP(c); if (!blob) throw new Error('vacío'); res({ blob, w: ow, h: oh }); } catch { toast('El navegador no dejó exportar esa imagen (origen externo sin permiso). Súbela desde tu dispositivo.', 5000); res(null); }
+      try { const blob = await toBlobP(c, mime); if (!blob) throw new Error('vacío'); res({ blob, w: ow, h: oh }); } catch { toast('El navegador no dejó exportar esa imagen (origen externo sin permiso). Súbela desde tu dispositivo.', 5000); res(null); }
     } }] });
     layout();
   });
 }
 /** Recorta una imagen conocida (por ruta) y deja el resultado como archivo nuevo. */
-async function cropAsset(srcPath, ratio, { folder = 'cromos', name = 'recorte', outW = 900, ratios, title, hint } = {}) {
+async function cropAsset(srcPath, ratio, { folder = 'cromos', name = 'recorte', outW = 900, ratios, title, hint, mime = 'image/webp' } = {}) {
   const url = assetUrl(srcPath); if (!url) { toast('No hay vista previa de esa imagen: súbela de nuevo o escribe la URL del sitio en Más'); return null; }
-  const r = await cropImage({ url, ratio, ratios, outW, title, hint }); if (!r) return null;
-  const path = uniquePath(folder, slug(name) + '.webp'); stageBlob(path, r.blob); return path;
+  const r = await cropImage({ url, ratio, ratios, outW, title, hint, mime }); if (!r) return null;
+  const path = uniquePath(folder, slug(name) + (mime === 'image/png' ? '.png' : '.webp')); stageBlob(path, r.blob); return path;
 }
 const RATIO_LIST = [{ label: 'Retrato 2:3', value: 2 / 3 }, { label: 'Retrato 3:4', value: 3 / 4 }, { label: 'Cuadrado 1:1', value: 1 }, { label: 'Horizontal 4:3', value: 4 / 3 }, { label: 'Horizontal 3:2', value: 3 / 2 }, { label: 'Panorámico 16:9', value: 16 / 9 }];
 const frameRatio = (l) => (num(l.w) * aspect()) / Math.max(0.1, num(l.h, 1));
 async function cropStickerForSlot(l) {
   const st = stickerById(l.sticker); if (!st || !st.image) return toast('Ese cromo todavía no tiene imagen');
   const p = await cropAsset(st.image, frameRatio(l), { folder: 'cromos', name: st.stickerId, outW: 800, title: `Recortar «${st.name}» al tamaño de su casilla`, hint: 'El marco tiene la proporción exacta de la casilla: así se verá igual en el álbum.' });
-  if (p) { st.image = p; commit(); }
+  if (p) { st.image = p; commit(); computeAspects(); }
 }
 async function cropLayerImage(l) {
   const p = await cropAsset(l.src, frameRatio(l), { folder: 'decoraciones', name: (l.src || 'img').split('/').pop().replace(/\.[^.]+$/, '') + '-recorte', outW: 1200, title: 'Recortar al marco de la capa', hint: 'El marco tiene la proporción de esta capa en la página.' });
@@ -1079,7 +1103,7 @@ async function cropLayerImage(l) {
 async function cropPageBg(page) {
   if (!page.background?.src) return toast('La página no tiene imagen de fondo');
   const p = await cropAsset(page.background.src, aspect(), { folder: 'fondos', name: page.pageId + '-fondo', outW: 1600, title: 'Recortar el fondo al tamaño de la página', hint: 'La proporción es la de la página del álbum.' });
-  if (p) { page.background.src = p; commit(); }
+  if (p) { if (page.isBack) S.album.album.backCoverImage = p; else page.background.src = p; commit(); }
 }
 
 
@@ -1213,6 +1237,7 @@ async function cutPieces(blob, cols, rows, maxW = 1000) {
   URL.revokeObjectURL(url); return out;
 }
 async function puzzleDialog() {
+  if (isBackPage()) return toast('La contraportada no admite casillas ni fotos en piezas');
   const files = await pickFiles('image/*', false); const f = files[0]; if (!f) return;
   const P = { blob: f, url: URL.createObjectURL(f), ar: 1, name: f.name.replace(/\.[^.]+$/, '') };
   try { const im = await loadImageEl(P.url); P.ar = im.naturalWidth / im.naturalHeight; } catch { return toast('No se pudo leer la imagen'); }
@@ -1249,11 +1274,12 @@ async function puzzleDialog() {
       S.cromos.stickers.push({ stickerId: id, name: `${o.name} · pieza ${i + 1}`, description: '', image: img, category: o.category, memberId: o.memberId, albumId: '', tourId: '', number: n++, rarity: o.rarity, finish: o.finish, available: true, puzzleId: o.puzzleId, pieceIndex: i }); });
     S.cromos.puzzles.push({ puzzleId: o.puzzleId, image: path, pieces: o.pieces, orientation: o.orientation, aspect: round(P.ar, 4), stickerIds: ids });
     if (o.addToPage && curPage()) { let w = 84, hh = w * aspect() / P.ar; if (hh > 66) { hh = 66; w = hh * P.ar / aspect(); } addLayer({ type: 'puzzle', puzzleId: o.puzzleId, x: round((100 - w) / 2), y: round(Math.max(2, (100 - hh) / 2)), w: round(w), h: round(hh) }); } else commit();
-    toast(`Foto creada: ${o.pieces} piezas`); } }] });
+    computeAspects(); toast(`Foto creada: ${o.pieces} piezas`); } }] });
 }
 
 /* =====================  CASILLAS: ELEGIR O CREAR SIN IMAGEN  ===================== */
 function slotChoice() {
+  if (isBackPage()) return toast('La contraportada no admite casillas ni fotos en piezas');
   let close; const opt = (t, d, fn) => h('div', { class: 'card', style: { cursor: 'pointer' }, onclick: () => { close(); fn(); } }, h('b', {}, t), h('div', { class: 'muted' }, d));
   close = modal('Agregar casillas de cromo', h('div', {}, opt('Crear casillas nuevas (sin imagen)', 'Solo el espacio vacío, con su número. Las imágenes las pones después.', newSlotsDialog), opt('Elegir cromos que ya existen', 'Usa cromos del catálogo (con o sin imagen).', async () => { const r = await stickerPicker(true); if (r?.length) addSlots(r); })), { foot: [{ label: 'Cancelar' }] });
 }
@@ -1326,11 +1352,12 @@ function validate() {
   const unplaced = S.cromos.stickers.filter((s) => !use.has(s.stickerId)); if (unplaced.length) W(`${unplaced.length} cromo(s) sin casilla en ninguna página (no se podrán pegar): ${unplaced.slice(0, 4).map((s) => s.stickerId).join(', ')}${unplaced.length > 4 ? '…' : ''}`);
   const nums = new Map(); S.cromos.stickers.forEach((s) => nums.set(s.number, (nums.get(s.number) || 0) + 1)); [...nums].filter(([, c]) => c > 1).slice(0, 3).forEach(([n]) => W(`Número de colección repetido: ${n}`));
   const paths = collectPaths(); for (const p of paths) if (!S.assets.has(p) && !S.cfg.baseUrl) { W('Hay imágenes del repositorio sin vista previa: configura la URL del sitio en Más'); break; }
+  validateExtra(out);
   return out;
 }
 function updateBadge() { const v = validate(); const e = v.filter((x) => x.lvl === 'err').length; $('#vcount').textContent = v.length; $('#vcount').style.background = e ? '#7a1d3a' : v.length ? '#6b5320' : ''; }
-function validationDialog() {
-  const v = validate(); let close; const list = h('div', {}, v.length ? v.map((x) => h('div', { class: 'issue', onclick: () => { close(); x.go && x.go(); } }, h('span', { class: x.lvl === 'err' ? 'err' : 'warn' }, x.lvl === 'err' ? '✖' : '⚠'), h('span', {}, x.msg))) : h('div', { class: 'ok' }, '✔ Sin problemas detectados'));
+async function validationDialog() {
+  await warmAspects(); const v = validate(); let close; const list = h('div', {}, v.length ? v.map((x) => h('div', { class: 'issue', onclick: () => { close(); x.go && x.go(); } }, h('span', { class: x.lvl === 'err' ? 'err' : 'warn' }, x.lvl === 'err' ? '✖' : '⚠'), h('span', { style: { flex: 1 } }, x.msg), x.fix ? h('button', { class: 'b sm', onclick: (e) => { e.stopPropagation(); close(); x.fix.fn(); } }, x.fix.label) : null)) : h('div', { class: 'ok' }, '✔ Sin problemas detectados'));
   close = modal('Revisión del proyecto', list, { foot: [{ label: 'Cerrar' }] });
 }
 
@@ -1343,12 +1370,13 @@ async function exportDialog() {
       h('button', { class: 'b pri', onclick: async () => { if (errs && !(await confirmBox('Hay errores. ¿Descargar de todos modos?'))) return; await doExport('zip', bump.checked); } }, 'Descargar ZIP (con imágenes y audios)'),
       h('button', { class: 'b', onclick: async () => { if (errs && !(await confirmBox('Hay errores. ¿Descargar de todos modos?'))) return; await doExport('json', bump.checked); } }, 'Solo los JSON'),
       h('button', { class: 'b', onclick: async () => { log.className = 'muted'; log.textContent = 'Revisando…'; const r = await checkAssets(buildOutputs({ bump: false }).assets); log.className = ''; log.replaceChildren(...(r.length ? r.map((x) => h('div', { class: x.ok ? 'ok' : 'err' }, `${x.ok ? '✔' : '✖'} ${x.path} · ${fmtSize(x.size)}${x.ok ? '' : ' · ' + x.err}`)) : [h('div', { class: 'muted' }, 'No hay archivos nuevos que subir.')])); } }, 'Ver archivos a subir'),
-      h('button', { class: 'b pri', disabled: !GH.ready(), onclick: async () => { if (errs && !(await confirmBox('Hay errores. ¿Publicar de todos modos?'))) return; await doExport('gh', bump.checked, log); } }, 'Publicar en GitHub')),
+      h('button', { class: 'b pri', disabled: !GH.ready(), onclick: async () => { if (errs && !(await confirmBox('Hay errores. ¿Publicar de todos modos?'))) return; await doExport('gh', bump.checked, log); } }, 'Publicar en GitHub'), h('button', { class: 'b', disabled: !S.cfg.baseUrl, title: S.cfg.baseUrl ? 'Comprueba que el sitio ya muestra lo publicado' : 'Escribe la URL del sitio en la pestaña Más', onclick: () => verifyPublish(log) }, 'Verificar publicación')),
     !GH.ready() ? h('div', { class: 'muted' }, 'Para publicar directo, completa usuario, repo y token en la pestaña Más.') : h('div', { class: 'muted' }, `Destino: ${S.cfg.owner}/${S.cfg.repo}@${S.cfg.branch}${S.cfg.prefix ? ' /' + S.cfg.prefix : ''} — un solo commit con todo.`), log,
     h('div', { class: 'muted', style: { marginTop: '8px' } }, 'Con el ZIP: descomprímelo y sube su contenido al repositorio respetando las carpetas data/ y assets/ (GitHub → Add file → Upload files).'));
   modal('Guardar / Publicar', body, { foot: [{ label: 'Cerrar' }] });
 }
 async function doExport(mode, bump, log) {
+  await computeAspects();
   const out = buildOutputs({ bump });
   if (mode !== 'json' && log) { log.className = 'muted'; log.textContent = 'Revisando archivos…'; }
   if (mode !== 'json') { const bad = (await checkAssets(out.assets)).filter((x) => !x.ok); if (bad.length) { if (log) { log.className = 'err'; log.textContent = 'No se puede continuar. Estos archivos no se pueden leer: ' + bad.map((x) => `${x.path} (${x.err})`).join(' · ') + '. Vuelve a subirlos desde tu dispositivo y reemplázalos en la capa.'; } else toast('Hay archivos ilegibles; usa «Publicar» para ver cuáles', 5000); return; } }
@@ -1367,6 +1395,216 @@ async function exportZipOut(out) {
   download(`album-cambios-${new Date().toISOString().slice(0, 10)}.zip`, makeZip(list)); commitRevisionFrom(out); toast(`ZIP listo: ${out.files.length} JSON + ${out.assets.length} archivos`);
 }
 
+const isBackPage = () => S.pageId === BACK_ID;
+/* =====================  MEJORAS v3: contraportada, huecos, aspect, vista fiel, revisión, verificación  ===================== */
+const BACK_ID = '__back__';
+const RAR_LABEL = { normal: 'Normal', especial: 'Especial', raro: 'Raro', epico: 'Épico', legendario: 'Legendario' };
+function backPage() {
+  return {
+    pageId: BACK_ID, title: 'Contraportada', sectionId: '', isBack: true,
+    get layers() { const A = S.album.album; if (!Array.isArray(A.backCoverLayers)) A.backCoverLayers = []; return A.backCoverLayers; },
+    set layers(v) { S.album.album.backCoverLayers = v; },
+    get background() { const A = S.album.album; return { type: A.backCoverImage ? 'image' : 'color', src: A.backCoverImage || '', color: '#2a0e5c' }; },
+    set background(v) { /* la contraportada guarda su fondo en album.backCoverImage */ },
+  };
+}
+const BACK_TYPES = ['image', 'text', 'audio'];
+
+/* ---------- proporción real de las imágenes (aspect) ---------- */
+const ASPECT = new Map();
+async function imgAspect(path) {
+  if (!path) return null; if (ASPECT.has(path)) return ASPECT.get(path);
+  const u = assetUrl(path); if (!u) return null;
+  try { const im = await loadImageEl(u); const ar = im.naturalWidth / im.naturalHeight; if (ar > 0) { ASPECT.set(path, ar); return ar; } } catch {}
+  return null;
+}
+async function computeAspects(force = false) {
+  let changed = 0;
+  for (const s of S.cromos.stickers) {
+    if (!s.image) { if ('aspect' in s) { delete s.aspect; changed++; } continue; }
+    if (force) ASPECT.delete(s.image);
+    const ar = await imgAspect(s.image); if (ar == null) continue;
+    const v = round(ar, 4); if (s.aspect !== v) { s.aspect = v; changed++; }
+  }
+  if (changed) commit();
+  return changed;
+}
+async function warmAspects() {
+  const ps = new Set(); S.cromos.stickers.forEach((s) => s.image && ps.add(s.image));
+  S.album.pages.forEach((p) => p.layers.forEach((l) => l.type === 'slot' && l.emptySrc && ps.add(l.emptySrc)));
+  for (const p of ps) await imgAspect(p);
+}
+
+/* ---------- efectos: solo existen en el editor; se pueden aplicar al archivo ---------- */
+const FX_KEYS = ['blur', 'bright', 'contrast', 'sat', 'hue', 'gray', 'shBlur', 'shX', 'shY', 'shAlpha', 'shColor', 'blend', 'flipY'];
+const hasFxBake = (l) => num(l.blur) > 0 || (l.bright != null && num(l.bright, 100) !== 100) || (l.contrast != null && num(l.contrast, 100) !== 100) || (l.sat != null && num(l.sat, 100) !== 100) || num(l.hue) !== 0 || num(l.gray) > 0 || num(l.shBlur) > 0 || num(l.shX) !== 0 || num(l.shY) !== 0 || !!l.flipY;
+const hasBlend = (l) => !!l.blend && l.blend !== 'normal';
+const hasFx = (l) => hasFxBake(l) || hasBlend(l);
+function clearFx(l) { FX_KEYS.forEach((k) => delete l[k]); }
+async function bakeFx(l) {
+  if (l.type !== 'image') return toast('Solo las capas de imagen se pueden aplicar al archivo');
+  if (!('filter' in document.createElement('canvas').getContext('2d'))) return toast('Este navegador no permite aplicar efectos al archivo. Usa Chrome.');
+  const url = assetUrl(l.src); if (!url) return toast('No hay vista previa de esa imagen');
+  let img; try { img = await loadForCanvas(url); } catch { return toast('No se pudo abrir la imagen'); }
+  const iw = img.naturalWidth, ih = img.naturalHeight, fr = frameRatio(l);
+  let Wc, Hc; if (iw / ih >= fr) { Wc = iw; Hc = Math.round(iw / fr); } else { Hc = ih; Wc = Math.round(ih * fr); }
+  let ppp = Wc / Math.max(0.1, num(l.w, 10));                           // px por 1 % del ancho de la página
+  const padPct = num(l.blur) * 3 + num(l.shBlur) * 2 + Math.abs(num(l.shX)) + Math.abs(num(l.shY));
+  let pad = Math.ceil(padPct * ppp); let k = 1; const big = Math.max(Wc, Hc) + 2 * pad;
+  if (big > 4096) { k = 4096 / big; Wc = Math.round(Wc * k); Hc = Math.round(Hc * k); pad = Math.ceil(pad * k); ppp *= k; }
+  const c = document.createElement('canvas'); c.width = Wc + 2 * pad; c.height = Hc + 2 * pad; const x = c.getContext('2d');
+  const f = [];
+  if (num(l.blur) > 0) f.push(`blur(${num(l.blur) * ppp}px)`);
+  if (l.bright != null && num(l.bright, 100) !== 100) f.push(`brightness(${num(l.bright, 100)}%)`);
+  if (l.contrast != null && num(l.contrast, 100) !== 100) f.push(`contrast(${num(l.contrast, 100)}%)`);
+  if (l.sat != null && num(l.sat, 100) !== 100) f.push(`saturate(${num(l.sat, 100)}%)`);
+  if (num(l.hue) !== 0) f.push(`hue-rotate(${num(l.hue)}deg)`);
+  if (num(l.gray) > 0) f.push(`grayscale(${num(l.gray)}%)`);
+  if (num(l.shBlur) > 0 || num(l.shX) !== 0 || num(l.shY) !== 0) f.push(`drop-shadow(${num(l.shX) * ppp}px ${num(l.shY) * ppp}px ${num(l.shBlur) * ppp}px ${hexA(l.shColor || '#000000', l.shAlpha == null ? 60 : l.shAlpha)})`);
+  x.filter = f.length ? f.join(' ') : 'none';
+  const sc = Math.min(Wc / iw, Hc / ih), dw = iw * sc, dh = ih * sc;
+  x.save(); x.translate(pad + Wc / 2, pad + Hc / 2); x.scale(l.flipX ? -1 : 1, l.flipY ? -1 : 1); x.drawImage(img, -dw / 2, -dh / 2, dw, dh); x.restore();
+  let blob; try { blob = await toBlobP(c, 'image/png'); } catch {} if (!blob) return toast('El navegador no dejó exportar esa imagen (origen externo sin permiso). Súbela desde tu dispositivo.', 5000);
+  const base = (l.src || 'img').split('/').pop().replace(/\.[^.]+$/, '').replace(/-fx$/, '');
+  const path = uniquePath('decoraciones', base + '-fx.png'); stageBlob(path, blob);
+  const pp = pad / ppp, pv = pp * aspect();
+  l.x = round(num(l.x) - pp); l.y = round(num(l.y) - pv); l.w = round(num(l.w) + 2 * pp); l.h = round(num(l.h) + 2 * pv); l.src = path; l.flipX = false;
+  FX_KEYS.forEach((kk) => { if (kk !== 'blend') delete l[kk]; }); delete l.editor;
+  commit(); toast(hasBlend(l) ? 'Efectos aplicados al archivo. El modo de mezcla no se puede aplicar: el álbum lo ignora.' : 'Efectos aplicados al archivo: ahora sí saldrán en el álbum');
+}
+
+/* ---------- recortar y crear el hueco vacío (emptySrc) ---------- */
+async function cropEmptySrc(l) {
+  if (!l.emptySrc) return toast('Primero elige la imagen del hueco vacío');
+  const p = await cropAsset(l.emptySrc, frameRatio(l), { folder: 'decoraciones', name: 'hueco-' + (l.sticker || 'casilla'), outW: 600, mime: 'image/png', title: 'Recortar el hueco vacío al tamaño de la casilla', hint: 'Conserva la transparencia (fondo a cuadros). El marco tiene la proporción exacta de la casilla.' });
+  if (p) { l.emptySrc = p; refreshLayerEl(l); commit(); renderInspector(); }
+}
+async function holeDialog(l0) {
+  const page = curPage(); const ratio0 = frameRatio(l0);
+  const o = { logo: null, logoPath: l0.emptySrc || '', color: '#ffffff', alpha: 40, scale: 55, ox: 0, oy: 0, radius: num(l0.radius, 3), border: false, bcolor: '#a77bf0', bw: 1.2, balpha: 90, outW: 600, scope: 'this' };
+  const c = document.createElement('canvas'), c2 = document.createElement('canvas'); c2.style.maxWidth = '100%';
+  const checker = h('div', { class: 'chk', style: { minHeight: '110px' } }, c);
+  const onPage = h('div', { style: { padding: '14px', display: 'grid', placeItems: 'center', borderRadius: '8px', minHeight: '110px', overflow: 'auto' } }, c2); pageBgStyle(page, onPage);
+  const shapePath = (x, W, H, rx, ry, inset = 0) => { x.beginPath(); const w = W - 2 * inset, hh = H - 2 * inset; if (l0.shape === 'circle') x.ellipse(W / 2, H / 2, w / 2, hh / 2, 0, 0, Math.PI * 2); else if (x.roundRect && (rx > 0 || ry > 0)) x.roundRect(inset, inset, w, hh, [{ x: Math.max(0, rx - inset), y: Math.max(0, ry - inset) }]); else x.rect(inset, inset, w, hh); };
+  const draw = (cv, ratio) => {
+    const W = o.outW, H = Math.max(1, Math.round(W / ratio)); cv.width = W; cv.height = H; const x = cv.getContext('2d'); x.clearRect(0, 0, W, H);
+    const rx = Math.min(W / 2, o.radius / 100 * W), ry = Math.min(H / 2, o.radius / 100 * H);
+    x.fillStyle = hexA(o.color, o.alpha); shapePath(x, W, H, rx, ry); x.fill();
+    if (o.border) { const lw = Math.max(1, o.bw / 100 * W); x.lineWidth = lw; x.strokeStyle = hexA(o.bcolor, o.balpha); shapePath(x, W, H, rx, ry, lw / 2); x.stroke(); }
+    if (o.logo) { const mw = W * o.scale / 100, mh = H * o.scale / 100, k = Math.min(mw / o.logo.naturalWidth, mh / o.logo.naturalHeight), dw = o.logo.naturalWidth * k, dh = o.logo.naturalHeight * k; x.drawImage(o.logo, (W - dw) / 2 + o.ox / 100 * W, (H - dh) / 2 + o.oy / 100 * H, dw, dh); }
+  };
+  const refresh = () => { draw(c, ratio0); c2.width = c.width; c2.height = c.height; c2.getContext('2d').drawImage(c, 0, 0); };
+  const loadLogo = async (path) => { const u = assetUrl(path); if (!u) return toast('No hay vista previa de esa imagen'); try { o.logo = await loadForCanvas(u); o.logoPath = path; refresh(); } catch { toast('No se pudo abrir la imagen'); } };
+  if (o.logoPath) await loadLogo(o.logoPath);
+  const rng = (k, label, min, max, step = 1) => { const v = h('span', { class: 'muted' }, String(o[k])); const i = h('input', { type: 'range', min, max, step, value: o[k], oninput: () => { o[k] = num(i.value); v.textContent = o[k]; refresh(); } }); return h('label', { class: 'f' }, h('span', {}, label + ': ', v), i); };
+  const col = (k, label) => h('label', { class: 'f' }, label, h('input', { type: 'color', value: o[k], oninput: (e) => { o[k] = e.target.value; refresh(); } }));
+  const nSel = selLayers().filter((x) => x.type === 'slot').length;
+  const same = (x) => x.type === 'slot' && Math.abs(frameRatio(x) - ratio0) / ratio0 < 0.03;
+  const nPage = page.layers.filter(same).length, nAll = S.album.pages.flatMap((p) => p.layers).filter(same).length;
+  const scopeSel = h('select', { onchange: (e) => (o.scope = e.target.value) }, [['this', 'Solo esta casilla'], ['sel', `Las casillas seleccionadas (${nSel})`], ['page', `Todas las de esta página con la misma proporción (${nPage})`], ['all', `Todas las del álbum con la misma proporción (${nAll})`]].map(([v, t]) => h('option', { value: v }, t)));
+  const body = h('div', { class: 'g2' }, h('div', {},
+    h('div', { class: 'row' }, h('button', { class: 'b', onclick: async () => { const p = await pickAsset('image', 'decoraciones'); if (p) loadLogo(p); } }, 'Elegir logo o imagen…'), h('button', { class: 'b', onclick: () => { o.logo = null; o.logoPath = ''; refresh(); } }, 'Sin logo')),
+    col('color', 'Color de fondo'), rng('alpha', 'Opacidad del fondo (%)', 0, 100), rng('scale', 'Tamaño del logo (%)', 5, 100), rng('ox', 'Logo: desplazar horizontal (%)', -50, 50), rng('oy', 'Logo: desplazar vertical (%)', -50, 50), rng('radius', 'Radio de esquinas (%)', 0, 50, 0.5),
+    h('label', {}, h('input', { type: 'checkbox', onchange: (e) => { o.border = e.target.checked; refresh(); } }), ' Borde'), col('bcolor', 'Color del borde'), rng('bw', 'Grosor del borde (% del ancho)', 0.2, 5, 0.1), rng('balpha', 'Opacidad del borde (%)', 0, 100),
+    h('label', { class: 'f' }, 'Ancho de salida', h('select', { onchange: (e) => { o.outW = num(e.target.value, 600); refresh(); } }, [300, 450, 600, 800, 1000].map((n) => h('option', { value: n, selected: n === 600 }, n + ' px')))),
+    h('label', { class: 'f' }, 'Aplicar a', scopeSel)),
+    h('div', {}, h('div', { class: 'muted' }, `Proporción de la casilla: ${round(ratio0, 3)} · el álbum dibuja encima el número y la rareza (no los pongas en la imagen).`), h('div', { class: 'sec-h' }, 'Sobre fondo transparente'), checker, h('div', { class: 'sec-h' }, 'Sobre el fondo de la página'), onPage));
+  refresh();
+  const targets = (scope) => scope === 'this' ? [l0] : scope === 'sel' ? selLayers().filter((x) => x.type === 'slot') : scope === 'page' ? page.layers.filter(same) : S.album.pages.flatMap((p) => p.layers).filter(same);
+  modal('Crear imagen de hueco vacío', body, { wide: true, foot: [{ label: 'Cancelar' }, { label: 'Crear y aplicar', cls: 'pri', fn: async () => {
+    const tg = targets(o.scope); if (!tg.length) { toast('No hay casillas para aplicar'); return false; }
+    const groups = new Map(); for (const t of tg) { const key = (Math.round(frameRatio(t) * 50) / 50).toFixed(2); (groups.get(key) || groups.set(key, []).get(key)).push(t); }
+    let n = 0; for (const [key, arr] of groups) { const cv = document.createElement('canvas'); draw(cv, frameRatio(arr[0])); const blob = await toBlobP(cv, 'image/png'); if (!blob) { toast('No se pudo crear la imagen (¿el logo viene de un origen sin permiso?)'); return false; } const path = uniquePath('decoraciones', `hueco-${key.replace('.', '_')}.png`); stageBlob(path, blob); arr.forEach((t) => { t.emptySrc = path; }); n += arr.length; }
+    commit(); toast(`Hueco aplicado a ${n} casilla(s) con ${groups.size} archivo(s)`); } }] });
+}
+
+/* ---------- guía de portada y contraportada ---------- */
+function drawStar(x, cx, cy, r) { x.beginPath(); for (let i = 0; i < 8; i++) { const a = -Math.PI / 2 + i * Math.PI / 4, rr = i % 2 ? r * 0.28 : r; x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } x.closePath(); x.fill(); }
+function guideCanvas(W, img, label) {
+  const H = Math.round(W / aspect()); const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  x.fillStyle = '#2a0e5c'; x.fillRect(0, 0, W, H);
+  if (img) { const k = Math.max(W / img.naturalWidth, H / img.naturalHeight), dw = img.naturalWidth * k, dh = img.naturalHeight * k; x.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh); }
+  const s = (f) => f * W; x.strokeStyle = '#e8c26a';
+  x.lineWidth = s(0.0035); x.strokeRect(s(0.046), s(0.046), W - 2 * s(0.046), H - 2 * s(0.046));
+  x.lineWidth = s(0.006); x.strokeRect(s(0.075), s(0.075), W - 2 * s(0.075), H - 2 * s(0.075));
+  x.fillStyle = '#e8c26a'; for (const [px, py] of [[0.046, 0.046], [1 - 0.046, 0.046]]) drawStar(x, s(px), s(py), s(0.026)); for (const [px, py] of [[0.046, 0], [1 - 0.046, 0]]) drawStar(x, s(px), H - s(0.046), s(0.026));
+  x.setLineDash([s(0.012), s(0.01)]); x.strokeStyle = '#ff4fd8'; x.lineWidth = s(0.003); x.strokeRect(s(0.10), s(0.10), W - 2 * s(0.10), H - 2 * s(0.10)); x.setLineDash([]);
+  x.fillStyle = '#ff9be8'; x.font = `600 ${s(0.022)}px system-ui,sans-serif`; x.textAlign = 'center'; x.fillText(`${label} · zona segura (rosa) · marco dorado aproximado · ${W}×${H}px`, W / 2, s(0.125));
+  return c;
+}
+async function guideDialog(kind) {
+  const A = S.album.album, label = kind === 'back' ? 'Contraportada' : 'Portada'; const o = { W: 1200, img: false };
+  const holder = h('div', { class: 'chk' }); let c = null;
+  const src = kind === 'back' ? A.backCoverImage : A.coverImage;
+  const draw = async () => { let img = null; if (o.img && src) { const u = assetUrl(src); if (u) { try { img = await loadForCanvas(u); } catch {} } } c = guideCanvas(o.W, img, label); holder.replaceChildren(c); };
+  await draw();
+  modal('Guía de ' + label.toLowerCase(), h('div', {}, h('div', { class: 'muted' }, 'Diseña tu imagen con este tamaño y deja el texto importante dentro de la zona segura (línea rosa). El marco dorado y las estrellas de las esquinas los dibuja el álbum encima; la posición es aproximada.'),
+    h('label', { class: 'f' }, 'Ancho (px)', h('select', { onchange: async (e) => { o.W = num(e.target.value, 1200); await draw(); } }, [900, 1200, 1600, 2000].map((n) => h('option', { value: n, selected: n === 1200 }, n + ' px')))),
+    src ? h('label', {}, h('input', { type: 'checkbox', onchange: async (e) => { o.img = e.target.checked; await draw(); } }), ' Mostrar la imagen actual debajo') : null, holder),
+    { wide: true, foot: [{ label: 'Cerrar' }, { label: '⬇ Descargar PNG', cls: 'pri', fn: async () => { const b = await toBlobP(c, 'image/png'); download(`guia-${kind === 'back' ? 'contraportada' : 'portada'}-${o.W}.png`, b); return false; } }] });
+}
+function guideEl() {
+  const g = h('div', { class: 'gd' }); g.append(h('i', { style: { inset: '4.6cqw' } }), h('i', { class: 'm', style: { inset: '7.5cqw' } }), h('i', { class: 'sz', style: { inset: '10cqw' } }), h('b', {}, 'zona segura'));
+  for (const c of ['tl', 'tr', 'bl', 'br']) g.append(h('span', { class: 'st ' + c }, '✦')); return g;
+}
+function backInspector(pane) {
+  const A = S.album.album; const src = h('input', { type: 'text', value: A.backCoverImage || '', oninput: () => { A.backCoverImage = src.value; debCommit(); } });
+  const items = [h('h3', {}, 'Contraportada'), h('div', { class: 'muted' }, 'Se muestra a hoja completa con el marco dorado y las cuatro estrellas encima. Solo admite capas de imagen, texto y audio. No lleva ningún texto automático.'),
+    h('label', { class: 'f' }, 'Imagen de contraportada', h('div', { class: 'row' }, src, h('button', { class: 'b', onclick: async () => { const p = await pickAsset('image', 'portadas'); if (p != null) { A.backCoverImage = p; src.value = p; commit(); } } }, 'Elegir'))),
+    A.backCoverImage ? h('button', { class: 'b', onclick: () => cropPageBg(curPage()) }, '✂ Recortar al tamaño de la página') : null,
+    h('label', {}, h('input', { type: 'checkbox', checked: S.guides, onchange: (e) => { S.guides = e.target.checked; renderStage(); } }), ' Mostrar guía del marco y zona segura'),
+    h('button', { class: 'b', onclick: () => guideDialog('back') }, '⬇ Descargar guía para diseñar la imagen')];
+  pane.append(...items.filter(Boolean));
+}
+
+/* ---------- revisión extra ---------- */
+function validateExtra(out) {
+  const W = (msg, go, fix) => out.push({ lvl: 'warn', msg, go, fix }), E = (msg, go, fix) => out.push({ lvl: 'err', msg, go, fix });
+  const A = S.album.album; const back = Array.isArray(A.backCoverLayers) && A.backCoverLayers.length ? [{ pageId: BACK_ID, title: 'Contraportada', isBack: true, layers: A.backCoverLayers }] : [];
+  for (const p of [...S.album.pages, ...back]) {
+    for (const l of p.layers) {
+      const gl = () => { S.pageId = p.pageId; S.sel = [l._uid]; refreshAll(); };
+      if (p.isBack && !BACK_TYPES.includes(l.type)) E(`Contraportada: una capa «${l.type}» no se admite (solo imagen, texto y audio)`, gl, { label: 'Eliminar', fn: () => { A.backCoverLayers = A.backCoverLayers.filter((x) => x !== l); commit(); } });
+      if (l.type === 'slot') {
+        const rot = ((num(l.r) % 180) + 180) % 180; if (Math.abs(rot - 90) < 20) W(`«${p.title}»: una casilla está girada cerca de 90°. Mejor ensancharla y recortar la imagen: el álbum puede mostrar el cromo girado`, gl, { label: 'Giro 0°', fn: () => { l.r = 0; commit(); } });
+        const fr = frameRatio(l), st = stickerById(l.sticker);
+        if (st && st.image) { const ar = ASPECT.get(st.image) ?? st.aspect; if (ar && Math.abs(ar - fr) / fr > 0.08) W(`«${p.title}»: la imagen de «${st.name}» (${round(ar, 2)}) no tiene la proporción de su casilla (${round(fr, 2)})`, gl, { label: '✂ Recortar', fn: () => cropStickerForSlot(l) }); }
+        if (l.emptySrc) { const ar = ASPECT.get(l.emptySrc); if (ar && Math.abs(ar - fr) / fr > 0.08) W(`«${p.title}»: el hueco vacío de la casilla ${st ? '«' + st.name + '» ' : ''}(${round(ar, 2)}) no tiene su proporción (${round(fr, 2)})`, gl, { label: '✂ Recortar', fn: () => cropEmptySrc(l) }); }
+      }
+      if (hasFx(l)) W(`«${p.title}»: los efectos de apariencia (desenfoque, sombra, color…) solo se ven en el editor; el álbum no los dibuja`, gl, l.type === 'image' && hasFxBake(l) ? { label: 'Aplicar al archivo', fn: () => bakeFx(l) } : { label: 'Quitar efectos', fn: () => { clearFx(l); commit(); } });
+      const bw = num(l.w), bh = l.type === 'text' ? 6 : num(l.h);
+      if (bw > 0 && bh > 0) { const ox = Math.max(0, Math.min(100, num(l.x) + bw) - Math.max(0, num(l.x))), oy = Math.max(0, Math.min(100, num(l.y) + bh) - Math.max(0, num(l.y))); const vis = (ox * oy) / (bw * bh); if (vis < 0.1) W(`«${p.title}»: una capa ${l.type} queda ${vis <= 0 ? 'fuera' : 'casi fuera'} de la página`, gl, { label: 'Centrar', fn: () => { l.x = round((100 - bw) / 2); l.y = round((100 - bh) / 2); commit(); } }); }
+    }
+  }
+  const noAsp = S.cromos.stickers.filter((s) => s.image && s.aspect == null);
+  if (noAsp.length) W(`${noAsp.length} cromo(s) con imagen no tienen la proporción guardada (aspect)`, null, { label: 'Calcular', fn: () => computeAspects(true).then((n) => toast(`Proporciones calculadas: ${n}`)) });
+  const paths = [...collectPaths()]; const bad = paths.filter((p) => /[A-Z\s]|[^\x00-\x7F]/.test(p));
+  if (bad.length) W(`${bad.length} ruta(s) con mayúsculas, espacios, tildes o eñes (GitHub Pages distingue mayúsculas): ${bad.slice(0, 2).join(', ')}${bad.length > 2 ? '…' : ''}`);
+  const low = new Map(); for (const p of paths) { const k = p.toLowerCase(); (low.get(k) || low.set(k, new Set()).get(k)).add(p); } for (const set of low.values()) if (set.size > 1) E(`Dos rutas solo se diferencian en mayúsculas: ${[...set].join(' / ')}`);
+  const used = new Set(paths); const heavy = [...S.assets].filter(([p, a]) => used.has(p) && a.blob && a.blob.size > 2 * 1048576);
+  if (heavy.length) W(`${heavy.length} archivo(s) pesan más de 2 MB (cargarán lento en el teléfono): ${heavy.slice(0, 2).map(([p, a]) => p.split('/').pop() + ' ' + fmtSize(a.blob.size)).join(', ')}`);
+}
+
+/* ---------- verificar publicación ---------- */
+async function verifyPublish(log) {
+  const base = S.cfg.baseUrl.replace(/\/+$/, ''); if (!base) return toast('Escribe la URL del sitio en la pestaña Más');
+  const want = String(S.album.revision); let ok = false;
+  for (let i = 1; i <= 12; i++) {
+    log.className = 'muted'; log.textContent = `Comprobando ${base}/data/album.json (intento ${i}/12)…`;
+    try { const r = await fetch(`${base}/data/album.json?v=${Date.now()}`, { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (String(j.revision) === want) { ok = true; break; } log.textContent = `El sitio aún muestra la revisión «${j.revision}»; espero la «${want}»… (intento ${i}/12)`; } else log.textContent = `El sitio respondió ${r.status} para data/album.json… (intento ${i}/12)`; }
+    catch (e) { log.textContent = `No se pudo consultar el sitio (${errMsg(e)})… (intento ${i}/12)`; }
+    if (i < 12) await new Promise((r) => setTimeout(r, 15000));
+  }
+  if (!ok) { log.className = 'err'; log.replaceChildren(h('div', {}, `✖ En 3 minutos el sitio no mostró la revisión «${want}».`), h('div', { class: 'muted' }, 'Causas probables: (1) GitHub Pages aún está desplegando (mira la pestaña Actions del repositorio); (2) la «carpeta del sitio en el repo» (pestaña Más) no es la que contiene tu index.html; (3) la URL del sitio es incorrecta; (4) el navegador guardó la página: prueba en incógnito.')); return; }
+  const probe = async (p) => { try { const r = await fetch(`${base}/${p}?v=${Date.now()}`, { method: 'HEAD', cache: 'no-store' }); return r.ok; } catch { return false; } };
+  const files = [...collectPaths()].filter((p) => S.assets.has(p)); const fails = [];
+  for (const p of files) { if (!(await probe(p))) fails.push(p); }
+  log.replaceChildren(); log.className = '';
+  if (!fails.length) { log.className = 'ok'; log.textContent = `✔ Publicado y visible: el sitio muestra la revisión «${want}» y ${files.length} archivo(s) nuevo(s) responden bien.`; return; }
+  const lines = []; for (const p of fails) { const lower = p.toLowerCase(); const caseIssue = lower !== p && (await probe(lower)); lines.push(h('div', {}, `✖ ${p}` + (caseIssue ? ' — existe en minúsculas: diferencia de mayúsculas' : ' — no responde (¿aún se está desplegando, o la carpeta/ruta no coincide?)'))); }
+  log.className = 'err'; log.append(h('div', {}, `El álbum ya está en la revisión «${want}», pero ${fails.length} archivo(s) no se ven:`), ...lines);
+}
+
 /* =====================  INICIO  ===================== */
 function bindUI() {
   $('#bOpen').onclick = openDialog; $('#bNew').onclick = newProject; $('#bUndo').onclick = undo; $('#bRedo').onclick = redo; $('#bExport').onclick = exportDialog; $('#bVal').onclick = validationDialog;
@@ -1374,7 +1612,7 @@ function bindUI() {
   $('#aSlot').onclick = slotChoice; $('#aPuz').onclick = puzzleDialog; $('#aAud').onclick = async () => { const p = await pickAsset('audio', 'audio'); if (p) addAudio(p); };
   $('#aDeco').onclick = () => { S.tab = 'assets'; renderLeft(); if (matchMedia('(max-width:1060px)').matches) toggleDrawer('#left', true); };
   $('#zoom').oninput = (e) => setZoom(num(e.target.value, 1)); $('#zfit').onclick = () => setZoom(1);
-  $('#traces').onchange = (e) => { S.traces = e.target.checked; renderStage(); }; $('#snap').onchange = (e) => (S.snap = e.target.checked); $('#grid').onchange = (e) => { S.grid = e.target.checked; renderStage(); }; $('#ghost').onchange = (e) => { S.ghost = e.target.value; renderStage(); };
+  $('#slotview').onchange = (e) => { S.slotView = e.target.value; renderStage(); }; $('#snap').onchange = (e) => (S.snap = e.target.checked); $('#grid').onchange = (e) => { S.grid = e.target.checked; renderStage(); }; $('#ghost').onchange = (e) => { S.ghost = e.target.value; renderStage(); };
   $('#dl').onclick = () => toggleDrawer('#left'); $('#dr').onclick = () => toggleDrawer('#right'); $('#cl').onclick = closeDrawers; $('#cr').onclick = closeDrawers; $('#scrim').onclick = closeDrawers;
   window.addEventListener('resize', () => renderStage());
   window.addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
